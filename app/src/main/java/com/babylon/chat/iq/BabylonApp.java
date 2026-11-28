@@ -23,10 +23,10 @@ public class BabylonApp extends Application {
         } catch (Throwable ignored) { }
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity a, Bundle b) { }
-            @Override public void onActivityStarted(Activity a) { FontManager.install(a); Notifier.activityStarted(); }
+            @Override public void onActivityStarted(Activity a) { FontManager.install(a); Notifier.activityStarted(); Presence.activityStarted(); }
             @Override public void onActivityResumed(Activity a) { FontManager.install(a); }
             @Override public void onActivityPaused(Activity a) { }
-            @Override public void onActivityStopped(Activity a) { Notifier.activityStopped(); }
+            @Override public void onActivityStopped(Activity a) { Notifier.activityStopped(); Presence.activityStopped(); }
             @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
             @Override public void onActivityDestroyed(Activity a) { }
         });

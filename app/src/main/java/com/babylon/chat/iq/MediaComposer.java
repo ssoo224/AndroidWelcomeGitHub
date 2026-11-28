@@ -181,7 +181,7 @@ final class MediaComposer {
             cBg = 0xFF0F172A; cFg = 0xFFF8FAFC; cField = 0xFF0F172A; cLine = 0xFF2E3B4E; cMuted = 0xFF8696A7; cSub = 0xFFCBD5E1;
             cLabel = 0xFFA8841F; cTitle = 0xFFC39A2A; cChipBg = 0xFF0F172A; cChipLine = 0xFF2E3B4E; cIb = 0xFF0F172A; cRail = 0xFF2E3B4E; cBtn = 0xFF0F172A;
         } else {
-            cBg = 0xFFEDF2F8; cFg = 0xFF17212B; cField = 0xFFFFFFFF; cLine = 0xFFDCE4EE; cMuted = 0xFF8B98A8; cSub = 0xFF3F4F63;
+            cBg = 0xFFF8FAFD; cFg = 0xFF17212B; cField = 0xFFFFFFFF; cLine = 0xFFDCE4EE; cMuted = 0xFF8B98A8; cSub = 0xFF3F4F63;
             cLabel = 0xFF6B4F08; cTitle = 0xFF8B680E; cChipBg = 0xFFFFFFFF; cChipLine = 0xFFDCE4EE; cIb = 0xFFFFFFFF; cRail = 0xFFDCE4EE; cBtn = 0xFFEAF0F7;
         }
     }
@@ -362,8 +362,8 @@ final class MediaComposer {
         sendBtn.setBackground(goldCircle());
         goldShadow(sendBtn, 6);
         ImageView si = new ImageView(act);
-        si.setImageResource(R.drawable.ic_mc_send);
-        si.setPadding(0, 0, dp(2), 0);
+        si.setImageResource(R.drawable.ic_send_up_21);   // نفس سهم الإرسال في المحادثة
+        si.setColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
         FrameLayout.LayoutParams sil = new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER);
         sendBtn.addView(si, sil);
         sendBtn.setContentDescription("إرسال");
@@ -392,14 +392,14 @@ final class MediaComposer {
             bg.setGradientType(GradientDrawable.RADIAL_GRADIENT);
             bg.setGradientCenter(0.5f, 0.5f);
             bg.setGradientRadius((float) Math.hypot(dm.widthPixels / 2.0, dm.heightPixels / 2.0));
-            bg.setColors(dark ? new int[]{0xFF1E293B, 0xFF090D16} : new int[]{0xFFFFFFFF, 0xFFEDF2F8});
+            bg.setColors(dark ? new int[]{0xFF1E293B, 0xFF090D16} : new int[]{0xFFFFFFFF, 0xFFF8FAFD});
             w.setBackgroundDrawable(bg);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             w.setStatusBarColor(Color.TRANSPARENT);
-            w.setNavigationBarColor(dark ? 0xFF090D16 : 0xFFEDF2F8);
+            w.setNavigationBarColor(dark ? 0xFF090D16 : 0xFFF8FAFD);
             int ui = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
             if (!dark && Build.VERSION.SDK_INT >= 23) ui |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             if (!dark && Build.VERSION.SDK_INT >= 26) ui |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;

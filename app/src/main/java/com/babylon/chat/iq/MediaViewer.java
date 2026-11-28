@@ -13,6 +13,7 @@ import android.graphics.SurfaceTexture;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
@@ -173,10 +174,20 @@ final class MediaViewer {
             w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
             w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
             w.setStatusBarColor(0xFF000000);
+            // يمتد حتى أعلى الشاشة (منطقة الكاميرا/شريط الحالة) فلا يظهر خلفه جزء من المحادثة
+            try {
+                WindowManager.LayoutParams wlp = w.getAttributes();
+                if (Build.VERSION.SDK_INT >= 30) wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                else if (Build.VERSION.SDK_INT >= 28) wlp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                w.setAttributes(wlp);
+                w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            } catch (Throwable ignored) { }
             w.setNavigationBarColor(0xFF000000);   // شريطا النظام أسودان أثناء العرض (babylonMediaBars)
         }
         root.setOnApplyWindowInsetsListener((v, ins) -> {
-            bar.setPadding(dp(14), Math.max(dp(10), ins.getSystemWindowInsetTop()), dp(14), dp(10));
+            int top = ins.getSystemWindowInsetTop();
+            if (Build.VERSION.SDK_INT >= 28 && ins.getDisplayCutout() != null) top = Math.max(top, ins.getDisplayCutout().getSafeInsetTop());
+            bar.setPadding(dp(14), Math.max(dp(10), top), dp(14), dp(10));
             return ins;
         });
         dlg.show();
@@ -217,6 +228,9 @@ final class MediaViewer {
     private void buildImage(final String src) {
         final ZoomImage zi = new ZoomImage(act);
         stage.addView(zi, new FrameLayout.LayoutParams(-1, -1));
+        final ProgressBar imgSpin = new ProgressBar(act);   // مؤشر تحميل حتى تظهر الصورة
+        imgSpin.setIndeterminateTintList(ColorStateList.valueOf(GOLD));
+        stage.addView(imgSpin, new FrameLayout.LayoutParams(px(38), px(38), Gravity.CENTER));
         new Thread(() -> {
             Bitmap b = null;
             try {
@@ -242,7 +256,7 @@ final class MediaViewer {
                 b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o2);
             } catch (Throwable ignored) { }
             final Bitmap fb = b;
-            uiH.post(() -> { if (dlg == null) return; if (fb == null) { AppToast.show(act, "تعذر عرض الصورة"); close(); } else zi.setBmp(fb); });
+            uiH.post(() -> { imgSpin.setVisibility(View.GONE); if (dlg == null) return; if (fb == null) { AppToast.show(act, "تعذر عرض الصورة"); close(); } else zi.setBmp(fb); });
         }).start();
     }
 

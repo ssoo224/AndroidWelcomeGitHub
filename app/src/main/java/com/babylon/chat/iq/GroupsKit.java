@@ -340,9 +340,14 @@ final class GroupsKit {
         if (!uid.equals(me)) main.add(new String[]{"msg", "إرسال رسالة", IC_MSG}); main.add(new String[]{"profile", "عرض الملف الشخصي", IC_PROFILE}); if (fromChat && !uid.equals(me)) main.add(new String[]{"mention", "إشارة", IC_MENTION});
         boolean first = true;
         for (String[] b : main) { box.addView(popRow(a, t, b[1], b[2], false, !first, () -> { dg.dismiss(); cb.pick(b[0]); })); first = false; }
-        if (!mgmt.isEmpty()) {
-            TextView sec = tv(a, t, "إدارة العضو", 12, t.sub, true); sec.setPadding(t.u(16), t.u(10), t.u(16), t.u(6)); box.addView(sec);
-            for (final String[] b : mgmt) box.addView(popRow(a, t, b[1], null, "danger".equals(b.length > 2 ? b[2] : ""), true, () -> { dg.dismiss(); cb.pick(b[0]); }));
+        // الخيارات مقسّمة: (تعيين كمشرف / تعديل صلاحيات المشرف / تغيير اللقب / تقييد الكتابة) تحت «تغيير صلاحياته»، والباقي (إزالة/حظر) تحت «إدارة العضو»
+        List<String[]> perms = new ArrayList<>(), others = new ArrayList<>();
+        for (String[] b : mgmt) { String k = b[0]; if (k.equals("prom") || k.equals("adm") || k.equals("title") || k.equals("mute")) perms.add(b); else others.add(b); }
+        String[] secTitles = {uid.equals(me) ? "تغيير صلاحياتك" : "تغيير صلاحياته", "إدارة العضو"}; List<List<String[]>> groups = new ArrayList<>(); groups.add(perms); groups.add(others);
+        for (int gi = 0; gi < groups.size(); gi++) {
+            List<String[]> grp = groups.get(gi); if (grp.isEmpty()) continue;
+            TextView sec = tv(a, t, secTitles[gi], 12, t.sub, true); sec.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY); sec.setGravity(Gravity.RIGHT); sec.setPadding(t.u(16), t.u(10), t.u(16), t.u(6)); box.addView(sec);
+            for (final String[] b : grp) box.addView(popRow(a, t, b[1], null, "danger".equals(b.length > 2 ? b[2] : ""), true, () -> { dg.dismiss(); cb.pick(b[0]); }));
         }
         dg.setContentView(wrap); Window w = dg.getWindow(); w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); w.setDimAmount(.52f); w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.setLayout(Math.min(t.u(340), a.getResources().getDisplayMetrics().widthPixels - t.u(44)), ViewGroup.LayoutParams.WRAP_CONTENT); dg.show();

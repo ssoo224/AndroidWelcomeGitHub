@@ -272,81 +272,6 @@
 				</LinearLayout>
 			</LinearLayout>
 
-			<!-- قسم مشاركة التطبيق -->
-			<TextView
-				android:id="@+id/textview759"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:layout_marginTop="16dp"
-				android:layout_marginBottom="6dp"
-				android:layout_marginStart="24dp"
-				android:text="مشاركة التطبيق"
-				android:textSize="12.5sp"
-				android:textStyle="bold"
-				android:tag="m" />
-
-			<LinearLayout
-				android:id="@+id/linear741"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:orientation="vertical"
-				android:tag="card"
-				android:elevation="0dp"
-				android:layout_marginStart="16dp"
-				android:layout_marginEnd="16dp">
-
-				<LinearLayout
-					android:id="@+id/itemShare"
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:padding="14dp"
-					android:gravity="center_vertical"
-					android:orientation="horizontal">
-					<TextView
-						android:id="@+id/textview760"
-						android:layout_width="40dp"
-						android:layout_height="40dp"
-						android:gravity="center"
-						android:text=""
-						android:drawableStart="@drawable/ic_link_20"
-						android:textSize="18sp"
-						android:textColor="#FFFFFF"
-						android:tag="ic:#0EA5E9" />
-					<LinearLayout
-						android:id="@+id/linear742"
-						android:layout_width="0dp"
-						android:layout_height="wrap_content"
-						android:orientation="vertical"
-						android:layout_weight="1"
-						android:layout_marginStart="14dp">
-						<TextView
-							android:id="@+id/textview761"
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:text="مشاركة التطبيق كملف APK"
-							android:textSize="15.5sp"
-							android:textStyle="bold"
-							android:tag="t" />
-						<TextView
-							android:id="@+id/textview762"
-							android:layout_width="wrap_content"
-							android:layout_height="wrap_content"
-							android:text="إرسال ملف التثبيت مباشرة إلى أي تطبيق"
-							android:textSize="11.5sp"
-							android:textStyle="bold"
-							android:tag="m" />
-					</LinearLayout>
-					<TextView
-						android:id="@+id/textview763"
-						android:layout_width="wrap_content"
-						android:layout_height="wrap_content"
-						android:text="‹"
-						android:textSize="22sp"
-						android:textStyle="bold"
-						android:tag="m" />
-				</LinearLayout>
-			</LinearLayout>
-
 			<!-- قسم الأمان -->
 			<TextView
 				android:id="@+id/textview764"
@@ -413,6 +338,81 @@
 					</LinearLayout>
 					<TextView
 						android:id="@+id/textview767"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="‹"
+						android:textSize="22sp"
+						android:textStyle="bold"
+						android:tag="m" />
+				</LinearLayout>
+			</LinearLayout>
+
+			<!-- قسم مشاركة التطبيق -->
+			<TextView
+				android:id="@+id/textview759"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="16dp"
+				android:layout_marginBottom="6dp"
+				android:layout_marginStart="24dp"
+				android:text="مشاركة التطبيق"
+				android:textSize="12.5sp"
+				android:textStyle="bold"
+				android:tag="m" />
+
+			<LinearLayout
+				android:id="@+id/linear741"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical"
+				android:tag="card"
+				android:elevation="0dp"
+				android:layout_marginStart="16dp"
+				android:layout_marginEnd="16dp">
+
+				<LinearLayout
+					android:id="@+id/itemShare"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:padding="14dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+					<TextView
+						android:id="@+id/textview760"
+						android:layout_width="40dp"
+						android:layout_height="40dp"
+						android:gravity="center"
+						android:text=""
+						android:drawableStart="@drawable/ic_link_20"
+						android:textSize="18sp"
+						android:textColor="#FFFFFF"
+						android:tag="ic:#0EA5E9" />
+					<LinearLayout
+						android:id="@+id/linear742"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:orientation="vertical"
+						android:layout_weight="1"
+						android:layout_marginStart="14dp">
+						<TextView
+							android:id="@+id/textview761"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="مشاركة التطبيق كملف APK"
+							android:textSize="15.5sp"
+							android:textStyle="bold"
+							android:tag="t" />
+						<TextView
+							android:id="@+id/textview762"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="إرسال ملف التثبيت مباشرة إلى أي تطبيق"
+							android:textSize="11.5sp"
+							android:textStyle="bold"
+							android:tag="m" />
+					</LinearLayout>
+					<TextView
+						android:id="@+id/textview763"
 						android:layout_width="wrap_content"
 						android:layout_height="wrap_content"
 						android:text="‹"

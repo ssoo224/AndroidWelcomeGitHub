@@ -407,6 +407,13 @@ public class MassActivity extends Activity {
         return r;
     }
 
+    private Runnable wideHook;
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration nc) {
+        super.onConfigurationChanged(nc);
+        try { if (wideHook != null) wideHook.run(); } catch (Throwable ignored) { }
+    }
+
     @Override
     public void onBackPressed() {
         if (heldBySplash) return;   // أثناء بنائها خلف السبلاش
@@ -910,7 +917,37 @@ public class MassActivity extends Activity {
             StoriesController stories;
             final java.util.HashMap<String, Long> storyUntil = new java.util.HashMap<>();
             final java.util.HashMap<String, Boolean> onlineMap = new java.util.HashMap<>();
-            long myStoryUntil = 0;
+
+            // ---- متصل الآن (قائمة المحادثات): مراقبة حيّة لحالة كل شخص + إعادة تقييم كل 15 ثانية (انتهاء مهلة 45 ثانية) ----
+            final java.util.HashMap<String, long[]> presenceState = new java.util.HashMap<>();   // uid -> {online(1/0), lastSeen, hideLastSeen(1/0)}
+            final java.util.HashSet<String> presenceWatched = new java.util.HashSet<>();
+            boolean presenceTicking = false;
+            boolean presenceLive(String uid) {
+                long[] st = presenceState.get(uid); if (st == null) return false;
+                return st[0] == 1 && st[2] == 0 && st[1] > 0 && System.currentTimeMillis() - st[1] < 45000 && !Boolean.TRUE.equals(blockedMeCache.get(uid));
+            }
+            void presenceRefresh(String uid) {
+                boolean now = presenceLive(uid); Boolean old = onlineMap.get(uid);
+                if (old == null || old != now) { onlineMap.put(uid, now); try { buildChats(); } catch (Throwable ignored) { } }
+            }
+            void watchPresence(final String uid) {
+                if (uid == null || uid.equals(myUid) || !presenceWatched.add(uid)) return;
+                db.collection("users").document(uid).addSnapshotListener((d, err) -> {
+                    if (err != null || d == null || !d.exists()) return;
+                    Long ls = d.getLong("lastSeen");
+                    presenceState.put(uid, new long[]{Boolean.TRUE.equals(d.getBoolean("online")) ? 1 : 0, ls != null ? ls : 0, Boolean.TRUE.equals(d.getBoolean("hideLastSeen")) ? 1 : 0});
+                    presenceRefresh(uid);
+                });
+                if (!presenceTicking) {
+                    presenceTicking = true;
+                    final android.os.Handler hh = new android.os.Handler(android.os.Looper.getMainLooper());
+                    hh.postDelayed(new Runnable() { @Override public void run() {
+                        if (act.isFinishing()) return;
+                        for (String k : new java.util.ArrayList<>(presenceState.keySet())) presenceRefresh(k);
+                        hh.postDelayed(this, 15000);
+                    } }, 15000);
+                }
+            }            long myStoryUntil = 0;
             ArrayList<String[]> chatData = new ArrayList<>();
             // ---- تحديد المحادثات وحذفها (مطابق لـ initChatSelection / deleteChats في الـ HTML) ----
             boolean chatSelMode = false;
@@ -1873,7 +1910,52 @@ public class MassActivity extends Activity {
 
             boolean chatOpen() {
                 View chat = v("chatView");
-                return chat != null && chat.getVisibility() == View.VISIBLE;
+                boolean vis = chat != null && chat.getVisibility() == View.VISIBLE;
+                return wide ? (vis && !currentChatId.isEmpty()) : vis;   // الشاشة العريضة: لوحة المحادثة ظاهرة دائماً، «مفتوحة» فقط إن اختيرت محادثة
+            }
+
+            // ---- الشاشة العريضة (عرض ≥ 711dp: آيباد/قابل للطي): قسمان — المحادثات في جهة والمحادثة المفتوحة في الجهة الأخرى ----
+            boolean wide = false;
+            View widePh = null, wideDiv = null;
+            boolean isWideNow() { try { return getResources().getConfiguration().screenWidthDp >= 711; } catch (Throwable t) { return false; } }
+            void wideShowPh(boolean on) { if (widePh != null) widePh.setVisibility(on ? View.VISIBLE : View.GONE); }
+            void applyWide() {
+                try {
+                    View rootV = v("root"), mp = v("mainPage"), cv = v("chatView");
+                    if (!(rootV instanceof FrameLayout) || mp == null || !(cv instanceof FrameLayout)) return;
+                    FrameLayout rf = (FrameLayout) rootV, cf = (FrameLayout) cv;
+                    final float d = getResources().getDisplayMetrics().density;
+                    if (isWideNow()) {
+                        int total = getResources().getDisplayMetrics().widthPixels;
+                        int listW = Math.round(Math.max(340 * d, Math.min(420 * d, total * 0.38f)));
+                        int line = Math.max(1, Math.round(d));
+                        wide = true;
+                        mp.setLayoutParams(new FrameLayout.LayoutParams(listW, -1, Gravity.LEFT | Gravity.TOP));
+                        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(-1, -1, Gravity.LEFT | Gravity.TOP); clp.leftMargin = listW + line;
+                        cv.setLayoutParams(clp);
+                        if (wideDiv == null) { wideDiv = new View(act); rf.addView(wideDiv); }
+                        wideDiv.setBackgroundColor(dark ? 0x33FFFFFF : 0x1F0F172A);
+                        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(line, -1, Gravity.LEFT | Gravity.TOP); dlp.leftMargin = listW;
+                        wideDiv.setLayoutParams(dlp); wideDiv.setVisibility(View.VISIBLE);
+                        if (widePh == null) {
+                            FrameLayout ph = new FrameLayout(act); ph.setClickable(true);
+                            TextView ht = new TextView(act); ht.setText("اختر محادثة للبدء"); ht.setTextSize(16); ht.setGravity(Gravity.CENTER);
+                            ph.addView(ht, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); ph.setTag(ht);
+                            widePh = ph; cf.addView(ph, new FrameLayout.LayoutParams(-1, -1));
+                        }
+                        widePh.setBackgroundColor(cBg()); ((TextView) widePh.getTag()).setTextColor(Tk.crMuted(cMuted()));
+                        cv.setVisibility(View.VISIBLE);
+                        wideShowPh(currentChatId.isEmpty());
+                    } else {
+                        boolean was = wide; wide = false;
+                        mp.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+                        cv.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+                        if (wideDiv != null) wideDiv.setVisibility(View.GONE);
+                        wideShowPh(false);
+                        if (was && currentChatId.isEmpty()) cv.setVisibility(View.GONE);
+                    }
+                    rf.requestLayout(); syncBars();
+                } catch (Throwable ignored) { }
             }
 
             /**
@@ -2099,7 +2181,7 @@ public class MassActivity extends Activity {
                         if (mpg != null) { if (homePg) mpg.setBackground(null); else mpg.setBackgroundColor(cBg()); }
                         if (srch) { top = SearchPage.topColor(dark); bottom = SearchPage.bg(dark); }
                         // تعديل البيانات الشخصية (نهاري): شريط الإشعارات بنفس بياض ترويسة الصفحة (.edit-profile-header)
-                        if (("editProfileView".equals(curPage) || "chatSettingsView".equals(curPage) || "notificationSettingsView".equals(curPage) || "sessionsView".equals(curPage)) && !dark) top = 0xFFFFFFFF;
+                        if (("editProfileView".equals(curPage) || "chatSettingsView".equals(curPage) || "notificationSettingsView".equals(curPage) || "privacySettingsView".equals(curPage) || "sessionsView".equals(curPage)) && !dark) top = 0xFFFFFFFF;
                     }
                     if (false) bars.syncHome(dark, Tk.homeGlass(dark));   // شريط حالة شفاف فوق الرسمة، أيقوناته حسب الثيم
                     else if (!inChat && isProfilePage(curPage)) bars.syncProfile(bottom);   // شريط حالة شفاف + أيقونات بيضاء
@@ -3687,6 +3769,7 @@ public class MassActivity extends Activity {
                                         boolean liveNow = !Boolean.TRUE.equals(udoc.getBoolean("hideLastSeen")) && Boolean.TRUE.equals(udoc.getBoolean("online"))
                                                 && lsn != null && System.currentTimeMillis() - lsn < 45000;
                                         onlineMap.put(fOtherId, liveNow && !Boolean.TRUE.equals(blockedMeCache.get(fOtherId)));
+                                        watchPresence(fOtherId);   // تحديث حيّ لنقطة «متصل» الخضراء
                                         if (!blockedMeCache.containsKey(fOtherId)) {   // أول مرة: نتحقق هل حظرني (يُخفي النقطة الخضراء)
                                             blockedMeCache.put(fOtherId, false);
                                             db.collection("users").document(fOtherId).collection("blocks").document(myUid).get().addOnSuccessListener(bd -> {
@@ -5106,6 +5189,7 @@ public class MassActivity extends Activity {
                 restoreRecording(currentChatId);   // تعود الصوتية المسجّلة إن وُجدت
                 listenPins(currentChatId);
                 vis("chatView", true);
+                wideShowPh(false);
                 applyChatPhoto();
                 final View cv = v("chatView");
                 syncBars();
@@ -6064,12 +6148,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     try { String sg = chatsSig(); if (sg == null || !sg.equals(lastChatsSig)) buildChats(); } catch (Throwable ignored) { }
                     try { String sg = storiesSig(); if (sg == null || !sg.equals(lastStoriesSig)) buildStories(); } catch (Throwable ignored) { }
                 };
-                BabylonFx.chatLeave(v("chatView"), v("mainPage"), () -> {
-                    vis("chatView", false);
+                final Runnable swapRun = () -> {
+                    if (wide) wideShowPh(true); else vis("chatView", false);
                     if (currentChatId.isEmpty()) { try { renderPinnedBar(); } catch (Throwable ignored) { } }   // كبسولة التثبيت تُزال بعد انتهاء التلاشي لا قبله
                     syncBars(); vpPlace();
                     android.os.Looper.myQueue().addIdleHandler(() -> { rebuild.run(); return false; });   // بعد اكتمال الحركة وعند خمول الخيط
-                });   // تلاشي المحادثة ثم إخفاؤها ثم تلاشي ظهور الصفحة الرئيسية (والشريط العائم ينتقل لأسفل الصفحة)
+                };
+                if (wide) uiH.post(swapRun); else BabylonFx.chatLeave(v("chatView"), v("mainPage"), swapRun);   // تلاشي المحادثة ثم إخفاؤها ثم تلاشي ظهور الصفحة الرئيسية (والشريط العائم ينتقل لأسفل الصفحة)
                 uiH.postDelayed(rebuild, 600);   // احتياط: إن أُلغيت الحركة (دخول محادثة أخرى بسرعة) لا تبقى القائمة بلا تحديث
                 if (messagesListener != null) { messagesListener.remove(); messagesListener = null; }
                 if (pinsListener != null) { pinsListener.remove(); pinsListener = null; }
@@ -6903,6 +6988,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
              * الترتيب: قائمة الرسالة ← التحديد ← صورة الملف المكبّرة ← بحث المحادثة ← الرد/التعديل ← التسجيل
              * ← المحادثة ← الصفحات الفرعية ← الرئيسية (فلتر «غير المقروءة» ثم لا شيء).
              */
+            long lastBackAt = 0L;
             boolean onBack() {
                 try {
                     if (StoryViewer.handleBack()) return true;
@@ -6947,7 +7033,12 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                             show("homeView"); return true;
                         default:
                             if (unreadOnly) { setFilter(false); return true; }
-                            return true;     // الرئيسية: لا خروج من التطبيق
+                            // قسم المحادثات: الرجوع مرتين خلال ثانيتين يخرج من التطبيق (الأولى تُظهر تنبيهاً)
+                            long nowBack = android.os.SystemClock.uptimeMillis();
+                            if (nowBack - lastBackAt < 2000L) { act.finish(); return true; }
+                            lastBackAt = nowBack;
+                            try { AppToast.show(act, "اضغط مرة أخرى للخروج"); } catch (Throwable ignored) { }
+                            return true;
                     }
                 } catch (Throwable t) {
                     return true;             // حتى عند أي خطأ لا نُخرج المستخدم
@@ -10992,7 +11083,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 else if (id.equals("ntfSoundOnBtn")) { sp.edit().putBoolean("notifSound", true).apply(); setOnOff("ntfSound", true); }
                 else if (id.equals("ntfSoundOffBtn")) { sp.edit().putBoolean("notifSound", false).apply(); setOnOff("ntfSound", false); }
                 else if (id.equals("chatBack")) closeChat();
-                else if (id.equals("chatUserInfo")) { hideKb(); vis("chatView", false); openOther(curChat, otherUser, otherUid); profileFromChat = true; }
+                else if (id.equals("chatUserInfo")) { hideKb(); if (!wide) vis("chatView", false); openOther(curChat, otherUser, otherUid); profileFromChat = true; }
                 else if (id.equals("chatMore")) chatMenu();
                 else if (id.equals("csX")) closeChatSearch();
                 else if (id.equals("csClear")) {
@@ -11235,12 +11326,14 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
         if (pendingChatUid != null) { final String pu2 = pendingChatUid, pn2 = pendingChatName; pendingChatUid = null; pendingChatName = null; getWindow().getDecorView().postDelayed(() -> { try { uiRef.openChat(pn2 == null ? "" : pn2, pu2); } catch (Throwable ignored) { } }, 700); }
         if (pendingDeepUser != null) { final String pu = pendingDeepUser; pendingDeepUser = null; getWindow().getDecorView().post(() -> uiRef.openProfileByUsername(pu)); }
         backHook = ui::onBack;
+        wideHook = ui::applyWide;
         touchHook = ev -> { ui.globalTap(ev); ui.dragSelTouch(ev); };
         vpStopHook = ui::vpStop;
         dropSessionsHook = ui::dropSessions;
         revealBarsHook = () -> { ui.bars.setFrozen(false); ui.syncBars(); };
 
         ui.bars.setup();
+        ui.applyWide();   // الشاشة العريضة: قسمان (محادثات | محادثة)
         ui.syncBars();
 
         final View rootView = findViewById(R.id.root);

@@ -34,12 +34,17 @@ public class GroupPickerActivity extends Activity {
         root = new FrameLayout(this); root.setBackgroundColor(t.bg); rtl(root); root.setFitsSystemWindows(true); setContentView(root);
         TextView ld = tv(this, t, "جاري التحميل…", 14, t.sub, false); root.addView(ld, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         existing.add(me());
-        Runnable go = () -> db().collection("chats").whereArrayContains("participants", me()).get().addOnCompleteListener(tk -> {
-            List<Object[]> arr = new ArrayList<>();
-            if (tk.isSuccessful()) for (QueryDocumentSnapshot d : tk.getResult()) { Map<String, Object> m = d.getData(); if ("group".equals(m.get("type"))) continue;
-                for (String u : parts(m)) if (!existing.contains(u)) { boolean dup = false; for (Object[] a : arr) if (a[0].equals(u)) dup = true; if (!dup) arr.add(new Object[]{u, Math.max(l(m.get("updatedAt")), l(m.get("lastTime")))}); } }
-            Collections.sort(arr, (x, y) -> Long.compare((Long) y[1], (Long) x[1])); contacts = new ArrayList<>(); for (Object[] a : arr) contacts.add((String) a[0]);
-            List<String> need = new ArrayList<>(contacts); need.add(me()); loadUsers(need, () -> { root.removeAllViews(); step1(); });
+        // تظهر فقط جهات الدردشة التي أضافها المستخدم (users/{me}.chatContacts) — لا محادثات سابقة ولا بحث عن غرباء
+        Runnable go = () -> db().collection("users").document(me()).get().addOnCompleteListener(tk -> {
+            List<String> ids = new ArrayList<>();
+            if (tk.isSuccessful() && tk.getResult() != null && tk.getResult().exists()) {
+                Object o = tk.getResult().get("chatContacts");
+                if (o instanceof Map) for (Object k : ((Map<?, ?>) o).keySet()) { String u = String.valueOf(k); if (!u.isEmpty() && !existing.contains(u) && !ids.contains(u)) ids.add(u); }
+            }
+            contacts = ids;
+            List<String> need = new ArrayList<>(contacts); need.add(me()); loadUsers(need, () -> {
+                Collections.sort(contacts, (x, y) -> user(x).name.compareToIgnoreCase(user(y).name));
+                root.removeAllViews(); step1(); });
         });
         if (mode.equals("add") && chatId != null) db().collection("chats").document(chatId).get().addOnSuccessListener(d -> { if (d.exists() && d.getData() != null) meta = d.getData(); existing.addAll(parts(meta)); existing.addAll(strList(meta, "banned")); go.run(); });
         else go.run();
@@ -72,6 +77,7 @@ public class GroupPickerActivity extends Activity {
         renderChips(); renderList();
     }
     private void searchRemote() {
+        if (true) return;   // جهات الدردشة فقط: لا بحث عن مستخدمين خارجها
         if (remote != null) h.removeCallbacks(remote); final String qq = q.trim().replaceFirst("^@", "").toLowerCase(); if (qq.length() < 3) return;
         remote = () -> db().collection("users").whereEqualTo("username", qq).limit(1).get().addOnSuccessListener(qs -> { for (DocumentSnapshot d : qs.getDocuments()) { final String uid = d.getId(); if (existing.contains(uid) || extra.contains(uid) || contacts.contains(uid)) return; U u = new U(); u.id = uid; fillUser(u, d); GU.put(uid, u); extra.add(uid); if (step == 1) renderList(); } });
         h.postDelayed(remote, 380);
@@ -91,7 +97,7 @@ public class GroupPickerActivity extends Activity {
         if (listBox == null) return; listBox.removeAllViews(); String qq = q.trim().replaceFirst("^@", "").toLowerCase();
         List<String> ids = new ArrayList<>(contacts); for (String u : extra) if (!ids.contains(u)) ids.add(u);
         if (!qq.isEmpty()) { List<String> f = new ArrayList<>(); for (String u : ids) { U g = user(u); if (g.name.toLowerCase().contains(qq) || g.username.toLowerCase().contains(qq)) f.add(u); } ids = f; }
-        if (ids.isEmpty()) { TextView e = tv(this, t, qq.isEmpty() ? "ما عندك جهات دردشة بعد. أضف شخصاً من بروفايله (⋮ ثم إضافة لجهات الدردشة) أو ابحث بيوزره." : "لا توجد نتائج. اكتب اليوزر كاملاً للبحث عن مستخدم جديد.", 14, t.sub, false); e.setGravity(Gravity.CENTER); e.setLineSpacing(0, 1.3f); e.setPadding(t.u(24), t.u(40), t.u(24), 0); listBox.addView(e); return; }
+        if (ids.isEmpty()) { TextView e = tv(this, t, qq.isEmpty() ? "لا توجد جهات دردشة بعد. أضف أشخاصاً إلى جهات الدردشة أولاً ثم أنشئ المجموعة." : "لا توجد جهة دردشة بهذا الاسم.", 14, t.sub, false); e.setGravity(Gravity.CENTER); e.setLineSpacing(0, 1.3f); e.setPadding(t.u(24), t.u(40), t.u(24), 0); listBox.addView(e); return; }
         if (qq.isEmpty()) { TextView sec = tv(this, t, "جهات الدردشة", 13, t.gold, true); sec.setPadding(t.u(18), t.u(12), t.u(18), t.u(6)); listBox.addView(sec); }
         for (final String u : ids) {
             final U g = user(u); boolean on = selected.contains(u); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(t.u(16), t.u(9), t.u(16), t.u(9));

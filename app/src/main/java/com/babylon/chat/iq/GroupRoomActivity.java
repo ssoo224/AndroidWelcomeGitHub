@@ -119,14 +119,13 @@ public class GroupRoomActivity extends Activity {
         // الهيدر: نفس chatTopBar في mass.xml (طبقة زجاجية + chatBack / chatUserInfo / chatMore بنفس الأبعاد والوسوم)
         topBox = new LinearLayout(this); topBox.setOrientation(LinearLayout.VERTICAL); Tk.handle("glasst", topBox, null, t.dark);
         LinearLayout hd = new LinearLayout(this); hd.setGravity(Gravity.CENTER_VERTICAL); hd.setPadding(t.u(10), 0, t.u(10), t.u(6));
-        TextView bk = rbtn(R.drawable.ic_arrow_left_24, 22); bk.setOnClickListener(v -> finish()); hd.addView(bk, lp(t.u(38), t.u(38)));
-        LinearLayout pill = new LinearLayout(this); pill.setGravity(Gravity.CENTER_VERTICAL); pill.setPaddingRelative(t.u(8), 0, t.u(14), 0); Tk.handle("pill", pill, null, t.dark); pill.setElevation(0f); pill.setOnClickListener(v -> openInfo(null));
-        hdAv = new TextView(this); hdAv.setGravity(Gravity.CENTER); hdAv.setTextSize(16); hdAv.setTypeface(null, android.graphics.Typeface.BOLD); hdAv.setText("؟"); hdAv.setTextColor(t.dark ? 0xFF17212B : 0xFFFFFFFF); hdAv.setBackground(Tk.chatAvatar(hdAv, t.dark)); pill.addView(hdAv, lp(t.u(40), t.u(40)));
-        LinearLayout tt = new LinearLayout(this); tt.setOrientation(LinearLayout.VERTICAL); tt.setPaddingRelative(t.u(10), 0, 0, 0);
-        hdName = new TextView(this); hdName.setText("مجموعة"); hdName.setTextSize(16); hdName.setTypeface(null, android.graphics.Typeface.BOLD); hdName.setTextColor(inkC); hdName.setSingleLine(true); hdName.setEllipsize(TextUtils.TruncateAt.END);
-        hdSub = new TextView(this); hdSub.setTextSize(12); hdSub.setTextColor(mutedC); hdSub.setSingleLine(true); tt.addView(hdName); tt.addView(hdSub);
-        pill.addView(tt, lpw(0, -2, 1)); LinearLayout.LayoutParams pp = lpw(0, t.u(48), 1); pp.setMargins(t.u(8), 0, t.u(8), 0); hd.addView(pill, pp);
-        TextView more = rbtn(R.drawable.ic_more_22, 22); moreBtn = more; more.setOnClickListener(v -> moreMenu()); hd.addView(more, lp(t.u(38), t.u(38))); topBox.addView(hd);
+        TextView bk = rbtn(R.drawable.ic_arrow_back_24, 22); bk.setOnClickListener(v -> finish());   // الرجوع يميناً والثلاث نقاط يساراً
+        TextView more = rbtn(R.drawable.ic_more_22, 22); moreBtn = more; more.setOnClickListener(v -> moreMenu()); hd.addView(more, lp(t.u(38), t.u(38)));
+        LinearLayout pill = new LinearLayout(this); pill.setGravity(Gravity.CENTER_VERTICAL); pill.setPadding(t.u(14), 0, t.u(8), 0); Tk.handle("pill", pill, null, t.dark); pill.setElevation(0f); pill.setOnClickListener(v -> openInfo(null));
+        hdAv = new TextView(this); hdAv.setGravity(Gravity.CENTER); hdAv.setTextSize(16); hdAv.setTypeface(null, android.graphics.Typeface.BOLD); hdAv.setText("؟"); hdAv.setTextColor(t.dark ? 0xFF17212B : 0xFFFFFFFF); hdAv.setBackground(Tk.chatAvatar(hdAv, t.dark));         LinearLayout tt = new LinearLayout(this); tt.setOrientation(LinearLayout.VERTICAL); tt.setPadding(0, 0, t.u(10), 0);
+        hdName = new TextView(this); hdName.setText("مجموعة"); hdName.setTextSize(16); hdName.setTypeface(null, android.graphics.Typeface.BOLD); hdName.setTextColor(inkC); hdName.setSingleLine(true); hdName.setEllipsize(TextUtils.TruncateAt.END); hdName.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY); hdName.setGravity(Gravity.RIGHT);
+        hdSub = new TextView(this); hdSub.setTextSize(12); hdSub.setTextColor(mutedC); hdSub.setSingleLine(true); hdSub.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY); hdSub.setGravity(Gravity.RIGHT); tt.addView(hdName); tt.addView(hdSub);
+        pill.addView(tt, lpw(0, -2, 1)); pill.addView(hdAv, lp(t.u(40), t.u(40))); LinearLayout.LayoutParams pp = lpw(0, t.u(48), 1); pp.setMargins(t.u(8), 0, t.u(8), 0); hd.addView(pill, pp); hd.addView(bk, lp(t.u(38), t.u(38))); topBox.addView(hd);
         // شريط التثبيت (داخل الهيدر الزجاجي كما في المحادثة العادية)
         pinBar = new LinearLayout(this); pinBar.setGravity(Gravity.CENTER_VERTICAL); Tk.handle("rpBar", pinBar, null, t.dark); pinBar.setPadding(t.u(8), t.u(7), t.u(14), t.u(7)); pinBar.setVisibility(View.GONE);
         LinearLayout.LayoutParams pbp = lp(-1, -2); pbp.setMargins(t.u(10), t.u(2), t.u(10), t.u(4)); topBox.addView(pinBar, pbp);
