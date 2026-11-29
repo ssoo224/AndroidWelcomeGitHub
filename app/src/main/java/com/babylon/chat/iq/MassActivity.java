@@ -910,7 +910,7 @@ public class MassActivity extends Activity {
 
             String[] pages = {"homeView", "searchView", "profileView", "otherUserProfileView",
                     "settingsView", "privacySettingsView", "notificationSettingsView",
-                    "chatSettingsView", "editProfileView", "sessionsView"};
+                    "chatSettingsView", "editProfileView", "sessionsView", "devView"};
             String[] govs = {"بغداد", "البصرة", "نينوى", "أربيل", "النجف", "كربلاء", "السليمانية", "دهوك",
                     "كركوك", "الأنبار", "ديالى", "صلاح الدين", "بابل", "واسط", "ذي قار", "ميسان", "المثنى", "القادسية"};
 
@@ -1905,7 +1905,7 @@ public class MassActivity extends Activity {
             /** صفحات لا يظهر فيها شريط الصوتية العائم: أقسام الإعدادات الداخلية وتعديل المعلومات الشخصية (صفحة الإعدادات الرئيسية تعرضه؛ التشغيل يستمر في الخلفية). */
             boolean vpHiddenPage(String p) {
                 return "privacySettingsView".equals(p) || "notificationSettingsView".equals(p)
-                        || "chatSettingsView".equals(p) || "editProfileView".equals(p) || "sessionsView".equals(p);
+                        || "chatSettingsView".equals(p) || "editProfileView".equals(p) || "sessionsView".equals(p) || "devView".equals(p);
             }
 
             boolean chatOpen() {
@@ -2181,7 +2181,7 @@ public class MassActivity extends Activity {
                         if (mpg != null) { if (homePg) mpg.setBackground(null); else mpg.setBackgroundColor(cBg()); }
                         if (srch) { top = SearchPage.topColor(dark); bottom = SearchPage.bg(dark); }
                         // تعديل البيانات الشخصية (نهاري): شريط الإشعارات بنفس بياض ترويسة الصفحة (.edit-profile-header)
-                        if (("editProfileView".equals(curPage) || "chatSettingsView".equals(curPage) || "notificationSettingsView".equals(curPage) || "privacySettingsView".equals(curPage) || "sessionsView".equals(curPage)) && !dark) top = 0xFFFFFFFF;
+                        if (("editProfileView".equals(curPage) || "chatSettingsView".equals(curPage) || "notificationSettingsView".equals(curPage) || "privacySettingsView".equals(curPage) || "sessionsView".equals(curPage) || "devView".equals(curPage)) && !dark) top = 0xFFFFFFFF;
                     }
                     if (false) bars.syncHome(dark, Tk.homeGlass(dark));   // شريط حالة شفاف فوق الرسمة، أيقوناته حسب الثيم
                     else if (!inChat && isProfilePage(curPage)) bars.syncProfile(bottom);   // شريط حالة شفاف + أيقونات بيضاء
@@ -2274,6 +2274,8 @@ public class MassActivity extends Activity {
                 final int topOld = (isProfilePage(curPage) ? 0 : sbTop) + (hdrOld ? dp(62) : 0);
                 prevPage = curPage; curPage = p;
                 if ("sessionsView".equals(p)) loadSessions();
+                if ("settingsView".equals(p)) syncDevVisibility();
+                if ("devView".equals(p)) buildDevPanel(); else stopBroadcastLog();
                 if ("notificationSettingsView".equals(p)) refreshNotifStatus();   // حالة إذن إشعارات الهاتف في صفحة الإشعارات
                 if (stories != null && !p.equals("homeView")) stories.collapseNow();   // الانتقال لصفحة/قسم آخر يطوي القصص
                 if (heroMe != null && !p.equals("profileView")) heroMe.reset();
@@ -2441,6 +2443,7 @@ public class MassActivity extends Activity {
                     if (j == null || j.optString("name").isEmpty()) return false;
                     userName = j.optString("name");
                     userUsername = j.optString("username");
+                    syncDevVisibility();
                     userBio = j.optString("bio");
                     userGov = j.optString("gov");
                     userEmail = j.optString("email");
@@ -2488,6 +2491,7 @@ public class MassActivity extends Activity {
                         if (doc.exists()) {
                             userName = safe(doc.getString("name"));
                             userUsername = safe(doc.getString("username"));
+                            syncDevVisibility();
                             userBio = safe(doc.getString("bio"));
                             userGov = safe(doc.getString("gov"));
                             userEmail = safe(doc.getString("email"));
@@ -3251,7 +3255,109 @@ public class MassActivity extends Activity {
             }
 
             /** نافذة تأكيد/إدخال بنفس شكل بطاقات الـ HTML (bbConfirm / bbc). */
+            /** «حول Babylon Chat»: بطاقة بنفس تصميم باقي النوافذ مع وصف للتطبيق ومزاياه. */
+            void aboutDialog() {
+                final android.app.Dialog dlg = new android.app.Dialog(act);
+                dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+                LinearLayout card = new LinearLayout(act);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                card.setPadding(dp(20), dp(20), dp(20), dp(16));
+                card.setBackground(shape(cSf(), 22, cBorder()));
+
+                TextView t = new TextView(act);
+                t.setText("Babylon Chat");
+                t.setTextSize(20);
+                t.setTypeface(null, android.graphics.Typeface.BOLD);
+                t.setTextColor(cText());
+                t.setGravity(Gravity.CENTER);
+                card.addView(t, new LinearLayout.LayoutParams(-1, -2));
+
+                String ver = "";
+                try { ver = act.getPackageManager().getPackageInfo(act.getPackageName(), 0).versionName; } catch (Throwable ignored) { }
+                TextView vt = new TextView(act);
+                vt.setText(ver == null || ver.isEmpty() ? "تطبيق المحادثات العربي" : "تطبيق المحادثات العربي  •  الإصدار " + ver);
+                vt.setTextSize(12.5f);
+                vt.setTextColor(cGold());
+                vt.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-1, -2);
+                vl.topMargin = dp(4);
+                card.addView(vt, vl);
+
+                View line = new View(act);
+                line.setBackgroundColor(cBorder());
+                LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(1));
+                ll.topMargin = dp(14); ll.bottomMargin = dp(12);
+                card.addView(line, ll);
+
+                ScrollView sv = new ScrollView(act);
+                sv.setVerticalScrollBarEnabled(false);
+                LinearLayout body = new LinearLayout(act);
+                body.setOrientation(LinearLayout.VERTICAL);
+                TextView d = new TextView(act);
+                d.setText("تطبيق محادثات عربي حديث، صُمّم ليمنحك تواصلاً سريعاً وآمناً وتجربة أنيقة بلمسة بابلية. "
+                        + "تراسل أصدقاءك في لحظتها، وتشارك لحظاتك، وتتحكم بخصوصيتك بالكامل.");
+                d.setTextSize(13.5f);
+                d.setTextColor(cMuted());
+                d.setLineSpacing(0, 1.3f);
+                d.setGravity(Gravity.START);
+                body.addView(d, new LinearLayout.LayoutParams(-1, -2));
+                String[] feats = {
+                    "محادثات فورية مع تأكيد الإرسال والقراءة",
+                    "رسائل صوتية وصور وفيديو وملفات",
+                    "قصص تزول بعد 24 ساعة مع الردود عليها",
+                    "ردود وتفاعلات وتثبيت الرسائل والبحث داخل المحادثة",
+                    "ثيمات وخلفيات للمحادثات وتخصيص المظهر",
+                    "خصوصية وأمان: إخفاء آخر ظهور والصورة، الحظر، وإدارة الجلسات",
+                    "إشعارات ذكية وعمل سلس حتى مع الاتصال الضعيف"
+                };
+                for (String f : feats) {
+                    LinearLayout r = new LinearLayout(act);
+                    r.setOrientation(LinearLayout.HORIZONTAL);
+                    r.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                    r.setGravity(Gravity.TOP);
+                    TextView dot = new TextView(act);
+                    dot.setText("\u25C6"); dot.setTextSize(8); dot.setTextColor(cGold());
+                    dot.setPadding(0, dp(6), 0, 0);
+                    r.addView(dot, new LinearLayout.LayoutParams(-2, -2));
+                    TextView ft = new TextView(act);
+                    ft.setText(f); ft.setTextSize(13.5f); ft.setTextColor(cText());
+                    ft.setLineSpacing(0, 1.2f); ft.setGravity(Gravity.START);
+                    LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(0, -2, 1f);
+                    fl.setMarginStart(dp(8));
+                    r.addView(ft, fl);
+                    LinearLayout.LayoutParams rl0 = new LinearLayout.LayoutParams(-1, -2);
+                    rl0.topMargin = dp(8);
+                    body.addView(r, rl0);
+                }
+                sv.addView(body);
+                int maxH = (int) (act.getResources().getDisplayMetrics().heightPixels * 0.5f);
+                card.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+                sv.getLayoutParams().height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                sv.setMinimumHeight(0);
+
+                TextView ok = dlgBtn("حسناً", cGold(), 0xFFFFFFFF, 0);
+                ok.setBackground(goldShape(14));
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(46));
+                bl.topMargin = dp(18);
+                card.addView(ok, bl);
+                ok.setOnClickListener(x -> dlg.dismiss());
+
+                dlg.setContentView(card);
+                Window w = dlg.getWindow();
+                if (w != null) {
+                    w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+                    int sw = act.getResources().getDisplayMetrics().widthPixels;
+                    w.setLayout(Math.min(sw - dp(48), dp(340)), ViewGroup.LayoutParams.WRAP_CONTENT);
+                    w.setDimAmount(0.55f);
+                }
+                dlg.show();
+            }
+
+            String dlgHintNext = null; boolean dlgEmailNext = false;   // تلميح/نوع حقل الإدخال للاستدعاء التالي فقط
             void cardDialog(String title, String subHtml, String inputVal, String okText, boolean danger, final Runnable onOk) {
+                final String hintNow = dlgHintNext; final boolean emailNow = dlgEmailNext;
+                dlgHintNext = null; dlgEmailNext = false;
                 final android.app.Dialog dlg = new android.app.Dialog(act);
                 dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
                 LinearLayout card = new LinearLayout(act);
@@ -3288,6 +3394,8 @@ public class MassActivity extends Activity {
                     inp.setPadding(dp(14), dp(10), dp(14), dp(10));
                     inp.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                     inp.setSelectAllOnFocus(true);
+                    if (hintNow != null) { inp.setHint(hintNow); inp.setHintTextColor(cMuted()); }
+                    if (emailNow) { inp.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); inp.setTextDirection(View.TEXT_DIRECTION_LTR); }
                     LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-1, dp(46));
                     il.topMargin = dp(14);
                     card.addView(inp, il);
@@ -5169,6 +5277,7 @@ public class MassActivity extends Activity {
                 hideEmptyChat();   // حالة «لا توجد رسائل» تُقرَّر من جديد بعد تحميل هذه المحادثة
                 olderTok++; olderQ.clear();   // دفعات رسائل قديمة معلّقة لمحادثة سابقة
                 localTok++; localPaging = false; prependBusy = false; chatWinStart = -1L;
+                msgRetry = 0;
                 playingHandle = null;   // فقاعاتها القديمة أُزيلت؛ التشغيل يستمر ويُعاد ربطه عند رسم رسالتها
                 pins = new ArrayList<>(); pinIdx = -1; renderPinnedBar();
                 cancelReply();
@@ -5373,6 +5482,14 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         uiH.post(() -> persistSnapshot(chatId, snapForCache, localFull));   // بعد رسم الإطار لا قبله؛ يحفظ كل جديد/معدّل محلياً (الأول: كل التاريخ مرة واحدة)
                         if (!liveBatch && !(wasFirst && !rebuilt && cacheShown)) revealChatBottom();   // ظهرت من الخزن: لا إعادة إخفاء/وميض
                     };
+                // حارس: لم تصل أي لقطة خلال 8 ثوانٍ (انتظار لقطة سيرفر لن تأتي): أعد الاستماع من الصفر وأظهر النتيجة
+                final int genW = openGen;
+                uiH.postDelayed(() -> {
+                    if (genW != openGen || !chatId.equals(currentChatId) || !firstSnap[0]) return;
+                    android.util.Log.w("Babylon", "messages: no first snapshot after 8s, re-attaching");
+                    attachMessagesListener(chatId, 0L, onSnap);
+                    uiH.postDelayed(() -> { if (genW == openGen && chatId.equals(currentChatId) && firstSnap[0]) toast("تعذر تحميل المحادثة، تحقق من الاتصال"); }, 6000);
+                }, 8000);
                 // لا تُعالَج الرسائل أثناء حركة الدخول (تفادياً للتقطيع والتداخل)؛ تُؤجَّل بالترتيب إلى نهايتها
                 cacheShown = false;
                 final int gen0 = openGen;
@@ -5453,7 +5570,29 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 messagesListener = mq
                     .orderBy("timestamp", Query.Direction.ASCENDING)
                     .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE,
-                        (sn, er) -> deferSnap(onSnap, chatId, sn, er));
+                        (sn, er) -> {
+                            if (er != null) { msgListenFail(chatId, onSnap, er); return; }   // كان الخطأ يُتجاهل بصمت فتبقى المحادثة فارغة
+                            deferSnap(onSnap, chatId, sn, er);
+                        });
+            }
+
+            int msgRetry = 0;
+            /** فشل مستمع الرسائل (صلاحيات/فهرس/شبكة): سجّل السبب وأظهره، وأعد المحاولة باستعلام بسيط بلا شرط وقت. */
+            void msgListenFail(final String chatId, final com.google.firebase.firestore.EventListener<com.google.firebase.firestore.QuerySnapshot> onSnap,
+                               final com.google.firebase.firestore.FirebaseFirestoreException er) {
+                android.util.Log.e("Babylon", "messages listener failed: " + er.getCode() + " / " + er.getMessage(), er);
+                uiH.post(() -> {
+                    if (!chatId.equals(currentChatId)) return;
+                    String code = er.getCode() == null ? "UNKNOWN" : er.getCode().name();
+                    if (msgRetry < 2) {
+                        msgRetry++;
+                        uiH.postDelayed(() -> { if (chatId.equals(currentChatId)) attachMessagesListener(chatId, 0L, onSnap); }, 1500);
+                    } else {
+                        toast("تعذر تحميل المحادثة (" + code + ")");
+                        loadedChatId = chatId;
+                        syncEmptyChat();
+                    }
+                });
             }
 
             // ---- قراءة التاريخ المحلي الأقدم على صفحات (خيط خلفي) ثم رسمه فوق الظاهر دفعة لكل إطار
@@ -7023,6 +7162,8 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                             show("profileView"); return true;
                         case "sessionsView":
                             show("privacySettingsView"); return true;
+                        case "devView":
+                            show("settingsView"); return true;
                         case "privacySettingsView":
                         case "notificationSettingsView":
                         case "chatSettingsView":
@@ -8924,8 +9065,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 }
                 ov.setOnClickListener(x -> {
                     if (selecting) { toggleSel(ov); return; }
-                    boolean onMedia = true;
-                    if (hasCap) onMedia = rawIn(mf, tapX, tapY);
+                    boolean onMedia = rawIn(mf, tapX, tapY);   // النقر على المساحة الفارغة المقابلة للوسائط = نقر على الرسالة نفسها (قائمتها) لا فتح العارض
                     if (!onMedia) { msgMenu(ov, mine, kind, src); return; }
                     if (video) {
                         boolean onPlay = false;
@@ -10709,6 +10849,215 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             }
 
             /** يبني قائمة الأجهزة في صفحة الجلسات. */
+            // ================= لوحة المطور =================
+            /** المخوّلون بلوحة المطور: اسم المستخدم mohamed أو ali (بغض النظر عن حالة الأحرف و@). */
+            boolean isDeveloper() {
+                String u = userUsername == null ? "" : userUsername.trim().toLowerCase(java.util.Locale.ROOT);
+                if (u.startsWith("@")) u = u.substring(1);
+                return u.equals("mohamed") || u.equals("ali");
+            }
+
+            void syncDevVisibility() { try { vis("devSection", isDeveloper()); } catch (Throwable ignored) { } }
+
+            TextView devRow(LinearLayout card, String label, final String value, boolean copy) {
+                LinearLayout r = new LinearLayout(act);
+                r.setOrientation(LinearLayout.VERTICAL);
+                r.setPadding(dp(16), dp(12), dp(16), dp(12));
+                TextView l = sessText(label, 12f, cMuted(), true);
+                r.addView(l, new LinearLayout.LayoutParams(-2, -2));
+                TextView vv = sessText(value == null || value.isEmpty() ? "—" : value, 14.5f, cText(), false);
+                vv.setTextIsSelectable(false);
+                LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
+                vl.topMargin = dp(3);
+                r.addView(vv, vl);
+                if (copy && value != null && !value.isEmpty()) {
+                    r.setOnClickListener(x -> {
+                        try { ((ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("dev", value)); toast("تم النسخ"); } catch (Throwable ignored) { }
+                    });
+                }
+                if (card.getChildCount() > 0) {
+                    View ln = new View(act);
+                    ln.setBackgroundColor(cBorder());
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 1);
+                    lp.setMargins(dp(14), 0, dp(14), 0);
+                    card.addView(ln, lp);
+                }
+                card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+                return vv;
+            }
+
+            TextView devBtn(String label, boolean danger, View.OnClickListener l) {
+                TextView b = dlgBtn(label, danger ? cRed() : cGold(), 0xFFFFFFFF, 0);
+                if (!danger) b.setBackground(goldShape(14));
+                b.setOnClickListener(l);
+                return b;
+            }
+
+            // ---- إحصائيات المستخدمين (aggregate count: لا تُحمَّل المستندات)
+            void loadDevStats(final TextView total, final TextView now, final TextView week) {
+                final long t = System.currentTimeMillis();
+                final String fail = "تعذّر الجلب";
+                db.collection("users").count().get(com.google.firebase.firestore.AggregateSource.SERVER)
+                    .addOnSuccessListener(r -> total.setText(String.valueOf(r.getCount())))
+                    .addOnFailureListener(e -> total.setText(fail));
+                db.collection("users").whereGreaterThan("lastSeen", t - 7L * 24 * 3600 * 1000).count().get(com.google.firebase.firestore.AggregateSource.SERVER)
+                    .addOnSuccessListener(r -> week.setText(String.valueOf(r.getCount())))
+                    .addOnFailureListener(e -> week.setText(fail));
+                // «الآن» = متصل (online) ونبضته أحدث من 45 ثانية (نفس تعريف «متصل الآن» في المحادثة)
+                db.collection("users").whereGreaterThan("lastSeen", t - 45000L).get()
+                    .addOnSuccessListener(qs -> { int n = 0; for (DocumentSnapshot d : qs.getDocuments()) if (Boolean.TRUE.equals(d.getBoolean("online"))) n++; now.setText(String.valueOf(n)); })
+                    .addOnFailureListener(e -> now.setText(fail));
+            }
+
+            // ---- الإذاعة
+            LinearLayout devBcLog;
+            ListenerRegistration devBcReg;
+
+            void sendBroadcast(String text, final EditText field) {
+                if (!isDeveloper()) return;
+                Map<String, Object> m = new HashMap<>();
+                m.put("text", text);
+                m.put("ts", System.currentTimeMillis());
+                m.put("senderUid", myUid);
+                m.put("senderName", userUsername.isEmpty() ? userName : "@" + userUsername);
+                db.collection("broadcasts").add(m)
+                    .addOnSuccessListener(r -> { field.setText(""); toast("تم إرسال الإذاعة"); })
+                    .addOnFailureListener(e -> toast("تعذر إرسال الإذاعة: تحقق من قواعد Firestore"));
+            }
+
+            void stopBroadcastLog() { if (devBcReg != null) { devBcReg.remove(); devBcReg = null; } }
+
+            void listenBroadcastLog() {
+                stopBroadcastLog();
+                final LinearLayout log = devBcLog;
+                if (log == null) return;
+                log.addView(sessText("جارٍ التحميل…", 13f, cMuted(), false));
+                devBcReg = db.collection("broadcasts").orderBy("ts", Query.Direction.DESCENDING).limit(30).addSnapshotListener((qs, e) -> {
+                    if (log != devBcLog) return;
+                    log.removeAllViews();
+                    if (e != null || qs == null) { log.addView(sessText("تعذّر تحميل السجل، تحقق من قواعد Firestore", 13.5f, cRed(), true)); return; }
+                    if (qs.isEmpty()) { log.addView(sessText("لا توجد إذاعات بعد", 13.5f, cMuted(), false)); return; }
+                    java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy/MM/dd  hh:mm a", java.util.Locale.US);
+                    for (final DocumentSnapshot d : qs.getDocuments()) {
+                        Long ts = d.getLong("ts");
+                        String who = d.getString("senderName");
+                        LinearLayout card = new LinearLayout(act);
+                        card.setOrientation(LinearLayout.VERTICAL);
+                        card.setBackground(shape(cSf(), 16, cBorder()));
+                        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+                        TextView body = sessText(d.getString("text") == null ? "" : d.getString("text"), 14.5f, cText(), false);
+                        body.setLineSpacing(0, 1.25f);
+                        card.addView(body, new LinearLayout.LayoutParams(-1, -2));
+                        TextView meta = sessText((ts == null ? "" : f.format(new java.util.Date(ts))) + (who == null || who.isEmpty() ? "" : "  •  " + who), 11.5f, cMuted(), false);
+                        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2); mp.topMargin = dp(8);
+                        card.addView(meta, mp);
+                        card.setOnLongClickListener(x -> {
+                            confirm("حذف من السجل", "تُحذف هذه الإذاعة من السجل. الإشعارات التي وصلت لا تُسحب.", "حذف", () -> d.getReference().delete().addOnFailureListener(er -> toast("تعذر الحذف")));
+                            return true;
+                        });
+                        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2); cl.bottomMargin = dp(10);
+                        log.addView(card, cl);
+                    }
+                    TextView hint = sessText("اضغط مطولاً على إذاعة لحذفها من السجل", 11.5f, cMuted(), false);
+                    log.addView(hint);
+                });
+            }
+
+            void buildDevPanel() {
+                final LinearLayout box = (LinearLayout) v("devList");
+                if (box == null) return;
+                box.removeAllViews();
+                if (!isDeveloper()) { box.addView(sessText("غير مصرّح", 14f, cRed(), true)); return; }
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+                cp.bottomMargin = dp(14);
+
+                // ---- إحصائيات المستخدمين
+                TextView ts0 = sessText("إحصائيات المستخدمين", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams ts0p = new LinearLayout.LayoutParams(-2, -2); ts0p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(ts0, ts0p);
+                LinearLayout st = new LinearLayout(act);
+                st.setOrientation(LinearLayout.VERTICAL);
+                st.setBackground(shape(cSf(), 18, cBorder()));
+                final TextView stTotal = devRow(st, "عدد المستخدمين", "…", false);
+                final TextView stNow = devRow(st, "النشطون الآن", "…", false);
+                final TextView stWeek = devRow(st, "نشطوا آخر أسبوع", "…", false);
+                box.addView(st, cp);
+                loadDevStats(stTotal, stNow, stWeek);
+                LinearLayout.LayoutParams rbp = new LinearLayout.LayoutParams(-1, dp(46)); rbp.bottomMargin = dp(18);
+                box.addView(devBtn("تحديث الإحصائيات", false, x -> { stTotal.setText("…"); stNow.setText("…"); stWeek.setText("…"); loadDevStats(stTotal, stNow, stWeek); }), rbp);
+
+                // ---- الإذاعة: رسالة عامة لكل المستخدمين + السجل
+                TextView tb0 = sessText("إرسال رسالة عامة (إذاعة)", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams tb0p = new LinearLayout.LayoutParams(-2, -2); tb0p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(tb0, tb0p);
+                final EditText bcIn = new EditText(act);
+                bcIn.setHint("اكتب نص الإذاعة…");
+                bcIn.setHintTextColor(cMuted());
+                bcIn.setTextColor(cText());
+                bcIn.setTextSize(15);
+                bcIn.setMinLines(3); bcIn.setMaxLines(8);
+                bcIn.setGravity(Gravity.TOP | Gravity.START);
+                bcIn.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+                bcIn.setBackground(shape(dark ? 0xFF0F1923 : 0xFFF4F7FB, 14, cBorder()));
+                bcIn.setPadding(dp(14), dp(12), dp(14), dp(12));
+                LinearLayout.LayoutParams bil = new LinearLayout.LayoutParams(-1, -2); bil.bottomMargin = dp(10);
+                box.addView(bcIn, bil);
+                LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(-1, dp(46)); sbp.bottomMargin = dp(16);
+                box.addView(devBtn("إرسال للجميع", false, x -> {
+                    final String txt = bcIn.getText().toString().trim();
+                    if (txt.isEmpty()) { toast("اكتب نص الإذاعة أولاً"); return; }
+                    confirm("إرسال إذاعة", "ستصل هذه الرسالة إلى جميع المستخدمين كإشعار. تأكيد الإرسال؟", "إرسال", () -> sendBroadcast(txt, bcIn));
+                }), sbp);
+                TextView tl0 = sessText("سجل الإذاعات", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams tl0p = new LinearLayout.LayoutParams(-2, -2); tl0p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(tl0, tl0p);
+                devBcLog = new LinearLayout(act);
+                devBcLog.setOrientation(LinearLayout.VERTICAL);
+                box.addView(devBcLog, new LinearLayout.LayoutParams(-1, -2));
+                ((LinearLayout.LayoutParams) devBcLog.getLayoutParams()).bottomMargin = dp(18);
+                listenBroadcastLog();
+
+                TextView t1 = sessText("الحساب", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams t1p = new LinearLayout.LayoutParams(-2, -2); t1p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(t1, t1p);
+                LinearLayout acc = new LinearLayout(act);
+                acc.setOrientation(LinearLayout.VERTICAL);
+                acc.setBackground(shape(cSf(), 18, cBorder()));
+                devRow(acc, "الاسم", userName, false);
+                devRow(acc, "اسم المستخدم", userUsername.isEmpty() ? "" : "@" + userUsername, true);
+                devRow(acc, "UID (اضغط للنسخ)", myUid, true);
+                devRow(acc, "الإيميل", userEmail, true);
+                box.addView(acc, cp);
+
+                TextView t2 = sessText("التطبيق والجهاز", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams t2p = new LinearLayout.LayoutParams(-2, -2); t2p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(t2, t2p);
+                LinearLayout app = new LinearLayout(act);
+                app.setOrientation(LinearLayout.VERTICAL);
+                app.setBackground(shape(cSf(), 18, cBorder()));
+                String ver = "";
+                try { android.content.pm.PackageInfo pi = act.getPackageManager().getPackageInfo(act.getPackageName(), 0); ver = pi.versionName + " (" + (Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode) + ")"; } catch (Throwable ignored) { }
+                devRow(app, "إصدار التطبيق", ver, false);
+                devRow(app, "الجهاز", Build.MANUFACTURER + " " + Build.MODEL, false);
+                devRow(app, "أندرويد", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")", false);
+                box.addView(app, cp);
+
+                TextView t3 = sessText("أدوات", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams t3p = new LinearLayout.LayoutParams(-2, -2); t3p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(t3, t3p);
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, dp(46)); bp.bottomMargin = dp(10);
+                box.addView(devBtn("نسخ معلومات التشخيص", false, x -> {
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("user=@").append(userUsername).append("\nuid=").append(myUid)
+                      .append("\ndevice=").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                      .append("\nandroid=").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")");
+                    try { ((ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("diag", sb.toString())); toast("تم نسخ معلومات التشخيص"); } catch (Throwable ignored) { }
+                }), bp);
+                box.addView(devBtn("مسح الخزن المحلي للمحادثات", true, x -> confirm("مسح الخزن المحلي", "تُحذف نسخة الرسائل المخزّنة على هذا الجهاز فقط وتُنزَّل من جديد عند فتح كل محادثة. لا يتأثر شيء على السيرفر.", "مسح", () -> {
+                    try { LocalDb.clearAll(); dropSessions(); toast("تم مسح الخزن المحلي"); } catch (Throwable t) { toast("تعذر المسح"); }
+                })), bp);
+            }
+
             void loadSessions() {
                 final LinearLayout box = (LinearLayout) v("sessionsList");
                 if (box == null) return;
@@ -10868,19 +11217,18 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 act.finish();
             }
             void input(String title, String hint, final String key, final String okMsg) {
-                final EditText e = new EditText(act);
-                e.setHint(hint);
-                new AlertDialog.Builder(act).setTitle(title).setView(e)
-                    .setPositiveButton("حفظ", (d, w) -> {
-                        String s = e.getText().toString().trim();
-                        if (s.length() > 0) {
-                            Map<String, Object> upd = new HashMap<>();
-                            upd.put(key, s);
-                            db.collection("users").document(myUid).update(upd)
-                                .addOnSuccessListener(a -> { loadMyProfile(); toast(okMsg); })
-                                .addOnFailureListener(er -> toast("فشل: " + er.getMessage()));
-                        }
-                    }).setNegativeButton("إلغاء", null).show();
+                dlgHintNext = hint;   // نفس بطاقة باقي النوافذ (cardDialog) بدل نافذة النظام
+                dlgEmailNext = "email".equals(key);
+                cardDialog(title, null, "", "حفظ", false, () -> {
+                    String s = dlgValue == null ? "" : dlgValue.trim();
+                    if (s.length() > 0) {
+                        Map<String, Object> upd = new HashMap<>();
+                        upd.put(key, s);
+                        db.collection("users").document(myUid).update(upd)
+                            .addOnSuccessListener(a -> { loadMyProfile(); toast(okMsg); })
+                            .addOnFailureListener(er -> toast("فشل: " + er.getMessage()));
+                    }
+                });
             }
 
             /** القائمة الصغيرة فوق زر الوسائط (#bbMediaMenu في الـ HTML): شريط أفقي بزرّين (المعرض، الملفات) 46×39، حشوة 4، انحناء 16، يظهر بحركة نمو من أسفله. */
@@ -11016,6 +11364,8 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 else if (id.equals("itemPrivacy")) show("privacySettingsView");
                 else if (id.equals("itemSessions")) show("sessionsView");
                 else if (id.equals("sessBack")) show("privacySettingsView");
+                else if (id.equals("itemDev")) { if (isDeveloper()) show("devView"); }
+                else if (id.equals("devBack")) show("settingsView");
                 else if (id.equals("privacyBack") || id.equals("notifBack") || id.equals("chatSetBack")) show("settingsView");
                 else if (id.equals("itemShare")) {
                     // مشاركة التطبيق كملف APK مباشرة إلى أي تطبيق آخر (واتساب، بلوتوث، ملفات...)
@@ -11071,9 +11421,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     toast("تم المسح");
                     logout();
                 });
-                else if (id.equals("itemAbout")) new AlertDialog.Builder(act).setTitle("حول Babylon Chat")
-                    .setMessage("تطبيق المحادثات العربي\nمحادثات، مكالمات، قصص.")
-                    .setPositiveButton("حسناً", null).show();
+                else if (id.equals("itemAbout")) aboutDialog();
                 else if (id.equals("notifSysRow")) openSysNotifSettings();
                 else if (id.equals("notifHideRow")) openServiceChannelSettings();
                 else if (id.equals("pushOnBtn")) { sp.edit().putBoolean("push", true).apply(); setOnOff("push", true); }
@@ -11174,7 +11522,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         "chatSetBack", "itemShare", "itemLogout", "itemDelete", "itemChangePass",
                         "itemChangeEmail", "itemBlocked", "segLastSeen_show", "segLastSeen_hide",
                         "segAvatar_show", "segAvatar_hide", "itemClearCache", "itemWipe", "itemAbout",
-                        "itemSessions", "sessBack", "pushOnBtn", "pushOffBtn", "soundOnBtn", "soundOffBtn", "ntfSoundOnBtn", "ntfSoundOffBtn", "notifSysRow", "notifHideRow", "chatBack", "chatUserInfo",
+                        "itemSessions", "sessBack", "itemDev", "devBack", "pushOnBtn", "pushOffBtn", "soundOnBtn", "soundOffBtn", "ntfSoundOnBtn", "ntfSoundOffBtn", "notifSysRow", "notifHideRow", "chatBack", "chatUserInfo",
                         "chatMore", "csX", "csClear", "csUp", "csDown", "replyCancel", "btnSend", "btnMic", "btnAttach", "recSend", "recCancel", "recStop", "recPlay"};
                 for (String id : ids) {
                     View x = v(id);

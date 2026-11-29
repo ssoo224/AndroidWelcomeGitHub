@@ -381,15 +381,16 @@ public class StoryAvatarView extends View implements StoryViewer.Spin {
 
         // نقطة الاتصال
         if (online) {
-            float dd = dp(14.6f), r = dd / 2f;
+            float dd = dp(11f), r = dd / 2f, halo = dp(2.2f);   // أصغر، وهالة خفيفة تبقى كاملة داخل حدود العنصر (كانت تُقصّ بحافته فتظهر كمستطيل)
             float ox = padPx + dp(1) + r, oy = h - padPx - dp(1) - r;
+            ox = Math.max(ox, r + halo); oy = Math.min(oy, h - r - halo);
             p.reset(); p.setAntiAlias(true);
-            p.setColor(0x2134C759);
-            c.drawCircle(ox, oy, r + dp(5.2f), p);
+            p.setColor(0x2634C759);
+            c.drawCircle(ox, oy, r + halo, p);
             p.setColor(surface);
             c.drawCircle(ox, oy, r, p);
             p.setColor(0xFF34C759);
-            c.drawCircle(ox, oy, r - dp(2), p);
+            c.drawCircle(ox, oy, r - dp(1.6f), p);
         }
     }
 }

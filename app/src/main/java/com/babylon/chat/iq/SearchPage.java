@@ -207,7 +207,7 @@ final class SearchPage {
         backIcon.setColorFilter(p.text);
         title.setTextColor(p.text);
 
-        field.setBackground(box(p.field, 40, p.fieldBorder, 1.5f));
+        field.setBackground(box(host.dark() ? p.field : 0xFFF8FAFC, 40, p.fieldBorder, 1.5f));   // نهاراً: أبيض أكثر قليلاً من لون الشريحة
         fieldIcon.setColorFilter(p.icon);
         input.setTextColor(p.text);
         input.setHintTextColor((p.mute & 0x00FFFFFF) | (0xD9 << 24));       // opacity .85

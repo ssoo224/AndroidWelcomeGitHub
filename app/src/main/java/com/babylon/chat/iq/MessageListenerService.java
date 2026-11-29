@@ -37,7 +37,7 @@ public class MessageListenerService extends Service {
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final HashMap<String, Long> notified = new HashMap<>();   // chatId ← آخر lastMessageAt تم الإشعار به/تجاهله
-    private ListenerRegistration reg;
+    private ListenerRegistration reg, bcReg;
     private String listeningUid = "";
     private long baseline;
     private SharedPreferences sp;
@@ -99,8 +99,48 @@ public class MessageListenerService extends Service {
         try { if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE); else stopForeground(true); } catch (Throwable ignored) { }
     }
 
+    /** الإذاعة العامة (لوحة المطور): آخر وثيقة في broadcasts؛ إن كانت أحدث مما أُشعِر به يظهر إشعار واحد. أول تشغيل يحفظ الأساس فقط. */
+    private void attachBroadcasts(final String myUid) {
+        if (bcReg != null) { bcReg.remove(); bcReg = null; }
+        bcReg = FirebaseFirestore.getInstance().collection("broadcasts")
+                .orderBy("ts", com.google.firebase.firestore.Query.Direction.DESCENDING).limit(1)
+                .addSnapshotListener((qs, e) -> {
+                    if (qs == null || qs.isEmpty()) return;
+                    DocumentSnapshot d = qs.getDocuments().get(0);
+                    Long ts = d.getLong("ts");
+                    if (ts == null || ts <= 0) return;
+                    long seen = sp.getLong("bc_last", -1L);
+                    if (seen < 0) { sp.edit().putLong("bc_last", ts).apply(); return; }   // لا إشعار لإذاعات قديمة عند أول تشغيل
+                    if (ts <= seen) return;
+                    sp.edit().putLong("bc_last", ts).apply();
+                    if (myUid.equals(d.getString("senderUid"))) return;   // المرسل لا يُشعَر بإذاعته
+                    String text = d.getString("text");
+                    if (text == null || text.trim().isEmpty()) return;
+                    showBroadcast(text.trim(), ts);
+                });
+    }
+
+    private void showBroadcast(String text, long ts) {
+        try {
+            PendingIntent pi = PendingIntent.getActivity(this, 7,
+                    new Intent(this, MassActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+            Notification n = new NotificationCompat.Builder(this, Notifier.channelFor(this))
+                    .setSmallIcon(R.drawable.ic_stat_message)
+                    .setContentTitle("إذاعة من Babylon Chat")
+                    .setContentText(text)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setColor(Notifier.GOLD)
+                    .setWhen(ts).setShowWhen(true)
+                    .setAutoCancel(true).setContentIntent(pi).build();
+            ((android.app.NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify("broadcast", 3, n);
+        } catch (Throwable ignored) { }
+    }
+
     private void attach(final String myUid) {
         if (reg != null) { reg.remove(); reg = null; }
+        attachBroadcasts(myUid);
         listeningUid = myUid;
         reg = FirebaseFirestore.getInstance().collection("chats").whereArrayContains("participants", myUid)
                 .addSnapshotListener((qs, e) -> {
@@ -170,6 +210,7 @@ public class MessageListenerService extends Service {
     @Override
     public void onDestroy() {
         if (reg != null) { reg.remove(); reg = null; }
+        if (bcReg != null) { bcReg.remove(); bcReg = null; }
         io.shutdown();
         super.onDestroy();
     }

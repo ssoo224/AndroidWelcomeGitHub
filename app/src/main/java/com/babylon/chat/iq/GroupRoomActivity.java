@@ -133,7 +133,7 @@ public class GroupRoomActivity extends Activity {
         list = new ListView(this); list.setDivider(null); list.setClipToPadding(false); list.setPadding(0, t.u(10), 0, t.u(10)); list.setSelector(android.R.color.transparent); list.setOverScrollMode(View.OVER_SCROLL_NEVER); list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
         adapter = new MsgAdapter(); list.setAdapter(adapter); Tk.handle("chatpat", list, null, t.dark); rootFrame.addView(list, new FrameLayout.LayoutParams(-1, -1));
         list.setOnScrollListener(new AbsListView.OnScrollListener() { public void onScrollStateChanged(AbsListView v, int s) { } public void onScroll(AbsListView v, int f, int c, int tt2) { if (f == 0 && msgs.size() >= limit && !loadingOlder) { loadingOlder = true; limit += 50; listenMessages(); } } });
-        list.setOnItemClickListener((pa, vw, pos, id) -> { if (selecting && pos >= 0 && pos < msgs.size() && !isTrue(msgs.get(pos).get("system"))) toggleSel(msgs.get(pos)); });
+        list.setOnItemClickListener((pa, vw, pos, id) -> { if (pos >= 0 && pos < msgs.size() && !isTrue(msgs.get(pos).get("system"))) { DocumentSnapshot dd = msgs.get(pos); if (selecting) toggleSel(dd); else { View bb = bubById.get(dd.getId()); if (bb != null) msgMenu(dd, bb); } } });   // النقر على المساحة الفارغة = نقر على الرسالة (كالدردشة الخاصة)
         list.setOnItemLongClickListener((pa, vw, pos, id) -> { if (pos >= 0 && pos < msgs.size() && !isTrue(msgs.get(pos).get("system"))) { toggleSel(msgs.get(pos)); return true; } return false; });
         // الأسفل: نفس chatBottomBar في mass.xml (طبقة زجاجية، شريط رد rpBar، مدخل composer بأزرار 40dp)
         bottom = new LinearLayout(this); bottom.setOrientation(LinearLayout.VERTICAL); Tk.handle("glassb", bottom, null, t.dark);
@@ -144,7 +144,7 @@ public class GroupRoomActivity extends Activity {
         sendB = tbtn(R.drawable.ic_send_up_21, 21); Tk.handle("sendbtn", sendB, sendB, t.dark); tintDr(sendB, sendB.getCurrentTextColor()); sendB.setVisibility(View.GONE); sendB.setOnClickListener(v -> send());
         LinearLayout.LayoutParams sbp = lp(t.u(40), t.u(40)); sbp.gravity = Gravity.TOP; sbp.setMarginEnd(t.u(6)); inputBar.addView(sendB, sbp);
         micB = tbtn(R.drawable.ic_mic_22, 20); tintDr(micB, mutedC); micB.setOnClickListener(v -> startRec()); LinearLayout.LayoutParams mbp = lp(t.u(40), t.u(40)); mbp.setMarginEnd(t.u(6)); inputBar.addView(micB, mbp);
-        attachB = tbtn(R.drawable.ic_attach_22, 20); tintDr(attachB, mutedC); attachB.setOnClickListener(v -> pickImage()); LinearLayout.LayoutParams abp = lp(t.u(40), t.u(40)); abp.setMarginEnd(t.u(6)); inputBar.addView(attachB, abp);
+        attachB = tbtn(R.drawable.ic_attach_22, 20); tintDr(attachB, mutedC); attachB.setOnClickListener(v -> showMediaMenu(attachB)); LinearLayout.LayoutParams abp = lp(t.u(40), t.u(40)); abp.setMarginEnd(t.u(6)); inputBar.addView(attachB, abp);
         input = new EditText(this); input.setHint("اكتب رسالتك..."); input.setHintTextColor(mutedC); input.setTextColor(t.dark ? inkC : 0xFF3A404A); input.setTextSize(15); input.setMinHeight(t.u(45)); input.setMaxHeight(t.u(137));
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START); input.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); input.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START); input.setPadding(t.u(12), t.u(9), t.u(12), t.u(9));
@@ -336,6 +336,39 @@ public class GroupRoomActivity extends Activity {
         String text = input.getText().toString().trim(); if (text.isEmpty() || !canSend("text", me(), meta)) return;
         Map<String, Object> m = baseMsg("text"); m.put("text", text); List<String> mn = extractMentions(text); if (!mn.isEmpty()) m.put("mentions", mn); input.setText(""); setTyping(false); pushMsg(m, text.length() > 120 ? text.substring(0, 120) : text);
         try { ClickSfx.send(this, AppSettings.prefs(this, "babylon_ui")); } catch (Throwable ignored) { }
+    }
+    /** القائمة الصغيرة فوق زر الوسائط: نفس شريط الدردشة الخاصة (تصميمه وحركته). */
+    private void showMediaMenu(final View anchor) {
+        if (anchor == null) return;
+        if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; }
+        final boolean th = Tk.chatPal != null, dark = t.dark;
+        final int baseC = th ? Tk.chatPal.other : (dark ? 0xFF1C2836 : Tk.BAB_CAPSULE);
+        final int inpC = th ? Tk.composerInner(dark) : (dark ? 0x1A7F8CA0 : Tk.composerInner(false));
+        final int ink = mutedC;
+        final int pad = t.u(14), barW = t.u(56), barH = t.u(49);
+        final FrameLayout rootF = new FrameLayout(this); rootF.setClipChildren(false); rootF.setClipToPadding(false); rootF.setPadding(pad, pad, pad, pad);
+        final LinearLayout bar = new LinearLayout(this); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setGravity(Gravity.CENTER_VERTICAL); bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); bar.setPadding(t.u(5), t.u(5), t.u(5), t.u(5));
+        GradientDrawable g1 = new GradientDrawable(); g1.setColor(baseC); g1.setCornerRadius(t.u(16));
+        GradientDrawable g2 = new GradientDrawable(); g2.setColor(inpC); g2.setCornerRadius(t.u(16));
+        bar.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g1, g2}));
+        bar.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View vw, android.graphics.Outline o) { o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), t.u(16)); } });
+        bar.setElevation(t.u(4));
+        rootF.addView(bar, new FrameLayout.LayoutParams(barW, barH));
+        final PopupWindow pw = new PopupWindow(rootF, barW + pad * 2, barH + pad * 2, true);
+        pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0)); pw.setElevation(0f); pw.setOutsideTouchable(true); pw.setAnimationStyle(0);
+        ImageView b = new ImageView(this); b.setImageResource(R.drawable.ic_attach_gallery); b.setColorFilter(ink, android.graphics.PorterDuff.Mode.SRC_IN); b.setScaleType(ImageView.ScaleType.CENTER); b.setContentDescription("المعرض");
+        bar.addView(b, new LinearLayout.LayoutParams(t.u(46), t.u(39))); BabylonFx.press(b, 0.92f);
+        b.setOnClickListener(vv -> bar.animate().alpha(0f).translationZ(-t.u(4)).setDuration(120).withEndAction(() -> { try { pw.dismiss(); } catch (Throwable ignored) { } pickImage(); }).start());
+        pw.setClippingEnabled(false); pw.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        int[] loc = new int[2]; anchor.getLocationInWindow(loc);
+        View decor = getWindow().getDecorView();
+        int winW = decor.getWidth() > 0 ? decor.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int left = loc[0] + anchor.getWidth() / 2 - barW / 2;
+        left = Math.max(t.u(8), Math.min(winW - barW - t.u(8), left));
+        int top = loc[1] - t.u(8) - barH;
+        bar.setPivotX(barW / 2f); bar.setPivotY(barH); bar.setAlpha(0f); bar.setScaleX(0.4f); bar.setScaleY(0.6f); bar.setTranslationY(t.u(10)); bar.setTranslationZ(-t.u(4));
+        try { pw.showAtLocation(decor, Gravity.NO_GRAVITY, left - pad, top - pad); } catch (Throwable e) { return; }
+        bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).translationZ(0f).setDuration(220).setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.3f, 1.15f)).start();
     }
     private void pickImage() { if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; } Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}); startActivityForResult(i, 11); }
     private void sendImage(final android.net.Uri uri) {
@@ -590,21 +623,26 @@ public class GroupRoomActivity extends Activity {
             String rTo = s(m, "replyTo"); final String qEnc = rTo.isEmpty() ? "" : (s(m, "replyToSenderId").isEmpty() ? "" : userName(s(m, "replyToSenderId"))) + "\u0001" + rTo.replace('\n', ' ').replace('\u0002', ' ') + "\u0002" + s(m, "replyToId") + "\u0002";
             if (isAud && !qEnc.isEmpty()) { View qv = MsgViews.quoteView(A, qEnc, mine); bub.addView(qv, (!mine && first) ? 1 : 0); }
             if (isImg) {
-                final String src = isVid ? (!s(m, "posterUrl").isEmpty() ? s(m, "posterUrl") : data) : (!s(m, "imageUrl").isEmpty() ? s(m, "imageUrl") : data); final String vidUrl = s(m, "videoUrl"); int size = Math.min(t.u(220), (int) (screen * 0.68f));
-                final FrameLayout fr = new FrameLayout(A); imgFrame = fr; fr.setClipToOutline(true); GradientDrawable fbg = new GradientDrawable(); fbg.setColor(t.dark ? 0xFF202C33 : 0xFFF0F0F0); fbg.setCornerRadius(t.u(12)); fr.setBackground(fbg);
-                fr.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), t.u(12)); } });
-                final ImageView iv = new ImageView(A); iv.setScaleType(ImageView.ScaleType.CENTER_CROP); iv.setImageDrawable(Skeleton.shimmer(t.dark, 0f)); fr.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                final String src = isVid ? (!s(m, "posterUrl").isEmpty() ? s(m, "posterUrl") : data) : (!s(m, "imageUrl").isEmpty() ? s(m, "imageUrl") : data); final String vidUrl = s(m, "videoUrl");
+                final int size = ChatMediaUp.mediaWidth(A); final float bsc = ChatMediaUp.bs(A); final String capTxt = s(m, "caption"); final boolean hasCap = !capTxt.isEmpty();   // نفس مقاسات الدردشة الخاصة: عرض min(72%,280dp) وارتفاع حسب نسبة الصورة
+                final FrameLayout fr = new FrameLayout(A); imgFrame = fr; fr.setClipToOutline(true); fr.setBackgroundColor(isVid ? 0xFF000000 : (t.dark ? 0xFF202C33 : 0xFFF0F0F0));
+                final float rTop = t.u(hasCap ? 18 : 16), rBot = t.u(hasCap ? 8 : 16); final float[] radii = {rTop, rTop, rTop, rTop, rBot, rBot, rBot, rBot};
+                fr.setOutlineProvider(new android.view.ViewOutlineProvider() { @Override public void getOutline(View v, android.graphics.Outline o) { android.graphics.Path pp = new android.graphics.Path(); pp.addRoundRect(new android.graphics.RectF(0, 0, v.getWidth(), v.getHeight()), radii, android.graphics.Path.Direction.CW); o.setConvexPath(pp); } });
+                final ChatMediaUp.AspectImageView iv = isVid ? new ChatMediaUp.AspectImageView(A, Math.round(120 * t.dens * bsc), Math.round(120 * t.dens * bsc), t.u(360)) : new ChatMediaUp.AspectImageView(A, t.u(150), 0, 0);
+                iv.setImageDrawable(Skeleton.shimmer(t.dark, 0f)); fr.addView(iv, new FrameLayout.LayoutParams(-1, -2));
                 loadBitmap(src, 900, bm -> iv.post(() -> iv.setImageBitmap(bm))); fr.setOnClickListener(v -> { if (selecting) toggleSel(d); else openMedia(d, isVid, isVid ? vidUrl : src, src, mine); }); fr.setOnLongClickListener(v -> { toggleSel(d); return true; });
-                LinearLayout tm = new LinearLayout(A); tm.setGravity(Gravity.CENTER_VERTICAL); tm.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-                TextView tt2 = new TextView(A); tt2.setText(time12(ct)); tt2.setTextSize(10); tt2.setTextColor(0xFFFFFFFF); tt2.setTypeface(null, android.graphics.Typeface.BOLD); tt2.setIncludeFontPadding(false); tm.addView(tt2);
-                if (mine) { int stt = readByAll(ct) ? MsgViews.READ : MsgViews.SENT; ImageView tick = new ImageView(A); tick.setTag("tick"); tick.setImageDrawable(new MsgViews.TickDrawable(A, stt, 0, Tk.tickColor(stt))); LinearLayout.LayoutParams tkl = new LinearLayout.LayoutParams(-2, -2); tkl.setMarginStart(t.u(3)); tm.addView(tick, tkl); }
-                tm.setPadding(t.u(6), t.u(2), t.u(6), t.u(2)); GradientDrawable tg = new GradientDrawable(); tg.setColor(0x99000000); tg.setCornerRadius(t.u(8)); tm.setBackground(tg);
-                FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2); tlp.gravity = Gravity.BOTTOM | Gravity.END; tlp.setMargins(0, 0, t.u(6), t.u(6)); fr.addView(tm, tlp);
+                final int stt = mine ? (readByAll(ct) ? MsgViews.READ : MsgViews.SENT) : MsgViews.SENT;
+                if (!hasCap) { LinearLayout chip = ChatMediaUp.timeChip(A, mine, time12(ct), stt); FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.LEFT); tlp.bottomMargin = t.u(7); tlp.leftMargin = t.u(8); fr.addView(chip, tlp); }
                 if (!qEnc.isEmpty()) { View qv = MsgViews.quoteView(A, qEnc, true); FrameLayout.LayoutParams qlp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP); qlp.setMargins(t.u(6), t.u(6), t.u(6), 0); fr.addView(qv, qlp); tint(qv); GradientDrawable qg = new GradientDrawable(); qg.setColor(0xB3000000); qg.setCornerRadius(t.u(10)); qv.setBackground(qg); }
-                if (isVid) { ImageView pl = new ImageView(A); pl.setImageResource(R.drawable.ic_mc_play); pl.setPadding(t.u(10), t.u(10), t.u(10), t.u(10)); GradientDrawable pg = new GradientDrawable(); pg.setShape(GradientDrawable.OVAL); pg.setColor(0x99000000); pl.setBackground(pg); FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(t.u(52), t.u(52), Gravity.CENTER); fr.addView(pl, plp); }
-                final String capTxt = s(m, "caption");
-                if (!capTxt.isEmpty()) { bub.setBackground(bubbleBg(mine, first, last)); LinearLayout.LayoutParams flp = lp(size, size); flp.setMargins(t.u(3), t.u(3), t.u(3), 0); bub.addView(fr, flp); TextView cp = new TextView(A); cp.setText(capTxt); cp.setTextSize(fontSp); cp.setTextColor(txtColor); cp.setPadding(t.u(9), t.u(6), t.u(9), t.u(6)); cp.setMaxWidth(size); bub.addView(cp); }
-                else bub.addView(fr, lp(size, size));
+                if (isVid) { FrameLayout pl = new FrameLayout(A); GradientDrawable pg = new GradientDrawable(); pg.setShape(GradientDrawable.OVAL); pg.setColor(0x80000000); pl.setBackground(pg); ImageView pi = new ImageView(A); pi.setImageResource(R.drawable.ic_mc_play); pi.setColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN); pl.addView(pi, new FrameLayout.LayoutParams(t.u(26), t.u(26), Gravity.CENTER)); int ps = Math.round(52 * t.dens * bsc); fr.addView(pl, new FrameLayout.LayoutParams(ps, ps, Gravity.CENTER)); }
+                if (hasCap) {
+                    bub.setBackground(bubbleBg(mine, first, last)); bub.setPadding(t.u(2), t.u(2), t.u(2), t.u(5)); bub.addView(fr, lp(size, -2));
+                    TextView cp = new TextView(A); cp.setText(capTxt); cp.setTextSize(fontSp); cp.setTextColor(txtColor); cp.setPadding(t.u(11), t.u(6), t.u(11), t.u(2)); cp.setMaxWidth(size); bub.addView(cp);
+                    LinearLayout tm = new LinearLayout(A); tm.setGravity(Gravity.CENTER_VERTICAL | Gravity.END); tm.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); tm.setPadding(t.u(9), 0, t.u(9), 0);
+                    TextView tt2 = new TextView(A); tt2.setText(time12(ct)); tt2.setTextSize(10.5f); tt2.setTextColor(metaColor); tt2.setIncludeFontPadding(false); tm.addView(tt2);
+                    if (mine) { ImageView tick = new ImageView(A); tick.setTag("tick"); tick.setImageDrawable(new MsgViews.TickDrawable(A, stt, 0, Tk.tickColor(stt))); LinearLayout.LayoutParams tkl = new LinearLayout.LayoutParams(-2, -2); tkl.setMarginStart(t.u(3)); tm.addView(tick, tkl); }
+                    bub.addView(tm, lp(size, -2));
+                } else bub.addView(fr, lp(size, -2));
             } else if (isAud) {
                 final MsgViews.VoiceBubble vb = (MsgViews.VoiceBubble) bub; final boolean playing = playingId.equals(d.getId());
                 vb.playBtn.setOnClickListener(v -> { if (selecting) toggleSel(d); else togglePlay(d.getId(), data); });
@@ -618,7 +656,7 @@ public class GroupRoomActivity extends Activity {
             Map<String, Object> rx = map(m, "reactions"); if (!rx.isEmpty()) { Map<String, Integer> cnt = new LinkedHashMap<>(); for (Object v : rx.values()) { String e = String.valueOf(v); if (e.isEmpty()) continue; cnt.put(e, cnt.containsKey(e) ? cnt.get(e) + 1 : 1); } LinearLayout rr = new LinearLayout(A); rr.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); int shown = 0; final String my = mine2(m);
                 for (final Map.Entry<String, Integer> en : cnt.entrySet()) { if (shown == 3) break; View c = reactChip(en.getKey(), en.getValue(), en.getKey().equals(my), isImg, mine && !isImg); c.setOnClickListener(v -> { if (selecting) toggleSel(d); else setReaction(d, en.getKey().equals(my) ? null : en.getKey()); }); c.setOnLongClickListener(v -> { toggleSel(d); return true; }); LinearLayout.LayoutParams cp = lp(-2, -2); cp.setMarginEnd(t.u(4)); rr.addView(c, cp); shown++; }
                 if (cnt.size() > shown) rr.addView(reactChip("+" + (cnt.size() - shown), 1, false, isImg, mine && !isImg));
-                if (imgFrame != null) { FrameLayout.LayoutParams rfl = new FrameLayout.LayoutParams(-2, -2); rfl.gravity = Gravity.BOTTOM | Gravity.LEFT; rfl.setMargins(t.u(8), 0, 0, t.u(8)); imgFrame.addView(rr, rfl); }
+                if (imgFrame != null) { FrameLayout.LayoutParams rfl = new FrameLayout.LayoutParams(-2, -2); rfl.gravity = Gravity.BOTTOM | Gravity.LEFT; rfl.setMargins(t.u(8), 0, 0, s(m, "caption").isEmpty() ? t.u(36) : t.u(8)); imgFrame.addView(rr, rfl);   // فوق كبسولة الوقت عند غياب الوصف }
                 else { LinearLayout.LayoutParams rlp = lp(-2, -2); rlp.topMargin = t.u(4); col.addView(rr, rlp); } }
             if (d.getId().equals(flashId)) { bub.setAlpha(.35f); bub.animate().alpha(1f).setDuration(1200).start(); }
             if (mine) { row.setGravity(Gravity.RIGHT); row.addView(col); }   // المرسَلة يميناً والمستلمة يساراً (مطلق)

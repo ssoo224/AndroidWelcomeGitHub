@@ -784,8 +784,9 @@ public final class MsgViews {
             if (c instanceof TextView) { c.setTag("mmEmoji"); ((TextView) c).setTextColor(0xFFFFFFFF); ((TextView) c).setTextSize(10.5f); }
         }
         // مثل تيليجرام: الوقت و✓ أسفل الإيموجيات عند حافتها اليمنى، والاقتباس فوقها عند اليسار، بمسافات نسبية لحجم الإيموجي
-        final int gapQ = dp(a, clampDp(sz * 0.55f, 8, 28));       // اقتباس ← إيموجيات
-        final int gapT = dp(a, clampDp(sz * 0.45f, 6, 24));       // إيموجيات ← الوقت
+        // خلية الإيموجي فيها هامش فارغ حول الرسم (~12% من الحجم)؛ المسافات هنا قريبة جداً كي لا تبتعد الكبسولة والاقتباس (كرسالة الإيموجي الواحد: -2dp)
+        final int gapQ = dp(a, 2);                                // اقتباس ← إيموجيات
+        final int gapT = -dp(a, 2);                               // إيموجيات ← الوقت
         final int indent = dp(a, clampDp(sz * 0.40f, 6, 16));     // إزاحة الإيموجيات عن بداية الاقتباس
         LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-2, -2);
         ml.gravity = Gravity.RIGHT; ml.topMargin = gapT; ml.rightMargin = dp(a, 2);
