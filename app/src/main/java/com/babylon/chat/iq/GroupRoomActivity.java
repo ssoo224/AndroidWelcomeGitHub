@@ -334,7 +334,7 @@ public class GroupRoomActivity extends Activity {
     }
     private void send() {
         String text = input.getText().toString().trim(); if (text.isEmpty() || !canSend("text", me(), meta)) return;
-        Map<String, Object> m = baseMsg("text"); m.put("text", text); List<String> mn = extractMentions(text); if (!mn.isEmpty()) m.put("mentions", mn); input.setText(""); setTyping(false); pushMsg(m, text.length() > 120 ? text.substring(0, 120) : text);
+        Map<String, Object> m = baseMsg("text"); m.put("text", text); List<String> mn = extractMentions(text); if (!mn.isEmpty()) m.put("mentions", mn); SendFx.arm(input, text); input.setText(""); setTyping(false); pushMsg(m, text.length() > 120 ? text.substring(0, 120) : text);
         try { ClickSfx.send(this, AppSettings.prefs(this, "babylon_ui")); } catch (Throwable ignored) { }
     }
     /** القائمة الصغيرة فوق زر الوسائط: نفس شريط الدردشة الخاصة (تصميمه وحركته). */
@@ -372,7 +372,6 @@ public class GroupRoomActivity extends Activity {
     }
     private void pickImage() { if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; } Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}); startActivityForResult(i, 11); }
     private void sendImage(final android.net.Uri uri) {
-        toast(this, "جاري إرسال الصورة…");
         new Thread(() -> {
             try {
                 Bitmap b = BitmapFactory.decodeStream(getContentResolver().openInputStream(uri)); if (b == null) { runOnUiThread(() -> toast(this, "تعذر تجهيز الصورة")); return; }
@@ -433,6 +432,7 @@ public class GroupRoomActivity extends Activity {
         TextView rt = new TextView(this); rt.setText(MsgViews.iconize(this, replyText, t.dark ? 0xFFF1F5F9 : 0xFF17212B, 14)); rt.setTextSize(13); rt.setTypeface(null, android.graphics.Typeface.BOLD); rt.setGravity(Gravity.RIGHT); rt.setMaxLines(1); rt.setEllipsize(TextUtils.TruncateAt.END); Tk.handle("rpMsg", rt, rt, t.dark); tx.addView(rt, lp(-1, -2));
         replyBar.addView(tx, lpw(0, -2, 1));
         replyBar.setVisibility(View.VISIBLE); input.requestFocus();
+        input.postDelayed(() -> { try { ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input, 0); } catch (Throwable ignored) { } }, 120);   // الكيبورد يفتح تلقائياً عند الرد
     }
     private void msgMenu(final DocumentSnapshot d, final View anchor) {
         final Map<String, Object> m = d.getData(); final String sid = s(m, "senderId"), text = s(m, "text"), type = s(m, "type"); final boolean canPin = right("pin", me(), meta); boolean ip = false; for (Map<String, Object> p : pins()) if (d.getId().equals(s(p, "id"))) ip = true; final boolean fp = ip;
@@ -481,28 +481,56 @@ public class GroupRoomActivity extends Activity {
         for (String id : selIds) { DocumentSnapshot d = msgById(id); if (d == null) continue; if (!canDeleteMsg(d)) allDel = false; String ty = s(d.getData(), "type"); if (!s(d.getData(), "text").isEmpty() && !ty.equals("image") && !ty.equals("audio")) anyCopy = true; }
         boolean canPin = one && right("pin", me(), meta);
         selPinBtn.setVisibility(canPin ? View.VISIBLE : View.GONE);
-        if (canPin) { selPinBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(isPinnedId(firstSel()) ? R.drawable.ic_sel_unpin : R.drawable.ic_sel_pin, 0, 0, 0); tintDr(selPinBtn, selAcc()); }
+        if (canPin) selIconRes(selPinBtn, isPinnedId(firstSel()) ? R.drawable.ic_sel_unpin : R.drawable.ic_sel_pin);
         selCopyBtn.setVisibility(anyCopy ? View.VISIBLE : View.GONE);
         selMoreBtn.setVisibility(one ? View.VISIBLE : View.GONE);
         selDelBtn.setVisibility(allDel ? View.VISIBLE : View.GONE);
     }
     private String firstSel() { return selIds.isEmpty() ? null : selIds.iterator().next(); }
+    /** إطار شفاف بلون الثيم بحواف 12dp — نفس أزرار شريط تحديد المحادثة العادية. */
+    private android.graphics.drawable.Drawable selFrame() {
+        GradientDrawable g = new GradientDrawable(); g.setColor(0x00000000); g.setCornerRadius(t.u(12));
+        g.setStroke(Math.max(1, Math.round(1.5f * getResources().getDisplayMetrics().density)), selAcc()); return g;
+    }
+    private void selIconRes(TextView x, int res) {
+        android.graphics.drawable.Drawable d = getDrawable(res).mutate(); d.setBounds(0, 0, t.u(20), t.u(20));
+        d.setColorFilter(selAcc(), android.graphics.PorterDuff.Mode.SRC_IN); x.setCompoundDrawablesRelative(d, null, null, null);
+    }
     private TextView selIcon(int res, final Runnable r) {
-        TextView x = tbtn(res, 22); x.setElevation(0f); Tk.handle("rbtn", x, x, t.dark); x.setTextColor(selAcc()); tintDr(x, selAcc()); x.setOnClickListener(v -> r.run()); BabylonFx.press(x, 0.9f); return x;
+        TextView x = tbtn(res, 20); x.setElevation(0f); x.setPadding(t.u(7), t.u(7), t.u(7), t.u(7)); x.setBackground(selFrame()); selIconRes(x, res);
+        x.setOnClickListener(v -> r.run()); BabylonFx.press(x, 0.9f); return x;
     }
     private void buildSelBar() {
         if (selBar != null) return;
-        final int h = Math.max(topBox.getHeight(), t.u(54));
-        final FrameLayout wrap = new FrameLayout(this); Tk.handle("glasst", wrap, null, t.dark);
-        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(t.u(12), topBox.getPaddingTop(), t.u(12), t.u(6));
-        row.addView(selIcon(R.drawable.ic_mm_x, this::clearSel), lp(t.u(38), t.u(38)));
-        selCountTv = tv(this, t, "", 17, selAcc(), true); selCountTv.setGravity(Gravity.CENTER); selCountTv.setPadding(t.u(8), 0, t.u(8), 0); row.addView(selCountTv, lpw(0, -2, 1));
-        selMoreBtn = selIcon(R.drawable.ic_more_22, this::selMenu); row.addView(selMoreBtn, lp(t.u(38), t.u(38)));
-        selPinBtn = selIcon(R.drawable.ic_sel_pin, this::selPin); row.addView(selPinBtn, lp(t.u(38), t.u(38)));
-        selCopyBtn = selIcon(R.drawable.ic_mm_copy, this::selCopy); row.addView(selCopyBtn, lp(t.u(38), t.u(38)));
-        selDelBtn = selIcon(R.drawable.ic_sel_trash, this::selDelete); row.addView(selDelBtn, lp(t.u(38), t.u(38)));
-        wrap.addView(row, new FrameLayout.LayoutParams(-1, -1)); wrap.setClickable(true);
+        final int h = Math.max(topBox.getHeight(), t.u(54)), topPad = topBox.getPaddingTop();
+        final FrameLayout wrap = new FrameLayout(this); wrap.setClickable(true);   // لا يمرّر اللمس لرأس المجموعة خلفه
+        // خلفية صلبة تغطي صورة المجموعة واسمها بالكامل ثم تلاشٍ خفيف في الأسفل (مثل المحادثة العادية)
+        final int surf = Tk.chatSurface(t.dark), fadeH = Math.min(t.u(10), h / 2);
+        View solid = new View(this); solid.setBackgroundColor(surf); wrap.addView(solid, new FrameLayout.LayoutParams(-1, h - fadeH, Gravity.TOP));
+        View fade = new View(this); fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{surf, surf & 0x00FFFFFF}));
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-1, fadeH, Gravity.TOP); fp.topMargin = h - fadeH; wrap.addView(fade, fp);
+        final int rowH = Math.min(h, topPad + t.u(54));
+        final LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(t.u(12), topPad, t.u(12), 0);
+        wrap.addView(row, new FrameLayout.LayoutParams(-1, rowH, Gravity.TOP));
+        final TextView xBtn = selIcon(R.drawable.ic_mm_x, this::clearSel); row.addView(xBtn, lp(t.u(34), t.u(34)));
+        row.addView(new View(this), lpw(0, 1, 1));   // فاصل يدفع الأزرار إلى النهاية فلا تتمدد نحو اليسار
+        selMoreBtn = selIcon(R.drawable.ic_more_22, this::selMenu); selPinBtn = selIcon(R.drawable.ic_sel_pin, this::selPin);
+        selCopyBtn = selIcon(R.drawable.ic_mm_copy, this::selCopy); selDelBtn = selIcon(R.drawable.ic_sel_trash, this::selDelete);
+        TextView[] ics = {selMoreBtn, selPinBtn, selCopyBtn, selDelBtn};
+        for (int i = 0; i < ics.length; i++) { LinearLayout.LayoutParams ip = lp(t.u(34), t.u(34)); if (i < ics.length - 1) ip.setMarginEnd(t.u(8)); row.addView(ics[i], ip); }
+        selCountTv = tv(this, t, "", 17, selAcc(), true); selCountTv.setGravity(Gravity.CENTER); selCountTv.setIncludeFontPadding(false);
+        FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER); cl.topMargin = topPad / 2; wrap.addView(selCountTv, cl);
+        // العدد يتوسّط المساحة الفارغة بين ✕ والأزرار الظاهرة
+        final boolean[] placed = {false};
+        row.addOnLayoutChangeListener((vw, l, tp, r, b, ol, ot, or2, ob) -> {
+            int minL = Integer.MAX_VALUE, maxR = Integer.MIN_VALUE;
+            for (int i = 0; i < row.getChildCount(); i++) { View c = row.getChildAt(i); if (c == xBtn || c.getVisibility() == View.GONE || !(c instanceof TextView)) continue; minL = Math.min(minL, c.getLeft()); maxR = Math.max(maxR, c.getRight()); }
+            if (minL == Integer.MAX_VALUE || xBtn.getWidth() == 0) return;
+            int spanL, spanR; if (xBtn.getRight() <= minL) { spanL = xBtn.getRight(); spanR = minL; } else { spanL = maxR; spanR = xBtn.getLeft(); }
+            float target = (spanL + spanR) / 2f - row.getWidth() / 2f; selCountTv.animate().cancel();
+            if (!placed[0]) { selCountTv.setTranslationX(target); placed[0] = true; } else selCountTv.animate().translationX(target).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        });
         FontManager.applyTo(this, wrap);
         rootFrame.addView(wrap, new FrameLayout.LayoutParams(-1, h, Gravity.TOP)); selBar = wrap;
         wrap.setAlpha(0f); wrap.setTranslationY(-h * 0.6f); wrap.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
@@ -653,10 +681,11 @@ public class GroupRoomActivity extends Activity {
             tint(bub);
             bub.setOnLongClickListener(v -> { toggleSel(d); return true; }); if (!isImg) bub.setOnClickListener(v -> { if (selecting) toggleSel(d); else msgMenu(d, bub); }); swipeReply(bub, mine, d);
             col.addView(bub);
+            if (mine && !media && pos == msgs.size() - 1) SendFx.watch(GroupRoomActivity.this, bub, s(m, "text"), true);   // رسالة أُرسلت للتو: تخرج من الحقل بحركة سريعة
             Map<String, Object> rx = map(m, "reactions"); if (!rx.isEmpty()) { Map<String, Integer> cnt = new LinkedHashMap<>(); for (Object v : rx.values()) { String e = String.valueOf(v); if (e.isEmpty()) continue; cnt.put(e, cnt.containsKey(e) ? cnt.get(e) + 1 : 1); } LinearLayout rr = new LinearLayout(A); rr.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); int shown = 0; final String my = mine2(m);
                 for (final Map.Entry<String, Integer> en : cnt.entrySet()) { if (shown == 3) break; View c = reactChip(en.getKey(), en.getValue(), en.getKey().equals(my), isImg, mine && !isImg); c.setOnClickListener(v -> { if (selecting) toggleSel(d); else setReaction(d, en.getKey().equals(my) ? null : en.getKey()); }); c.setOnLongClickListener(v -> { toggleSel(d); return true; }); LinearLayout.LayoutParams cp = lp(-2, -2); cp.setMarginEnd(t.u(4)); rr.addView(c, cp); shown++; }
                 if (cnt.size() > shown) rr.addView(reactChip("+" + (cnt.size() - shown), 1, false, isImg, mine && !isImg));
-                if (imgFrame != null) { FrameLayout.LayoutParams rfl = new FrameLayout.LayoutParams(-2, -2); rfl.gravity = Gravity.BOTTOM | Gravity.LEFT; rfl.setMargins(t.u(8), 0, 0, s(m, "caption").isEmpty() ? t.u(36) : t.u(8)); imgFrame.addView(rr, rfl);   // فوق كبسولة الوقت عند غياب الوصف }
+                if (imgFrame != null) { FrameLayout.LayoutParams rfl = new FrameLayout.LayoutParams(-2, -2); rfl.gravity = Gravity.BOTTOM | Gravity.LEFT; rfl.setMargins(t.u(8), 0, 0, s(m, "caption").isEmpty() ? t.u(36) : t.u(8)); imgFrame.addView(rr, rfl); }   // فوق كبسولة الوقت عند غياب الوصف
                 else { LinearLayout.LayoutParams rlp = lp(-2, -2); rlp.topMargin = t.u(4); col.addView(rr, rlp); } }
             if (d.getId().equals(flashId)) { bub.setAlpha(.35f); bub.animate().alpha(1f).setDuration(1200).start(); }
             if (mine) { row.setGravity(Gravity.RIGHT); row.addView(col); }   // المرسَلة يميناً والمستلمة يساراً (مطلق)
@@ -709,7 +738,6 @@ public class GroupRoomActivity extends Activity {
         if (file == null || !file.exists()) { toast(this, "تعذر تجهيز الصورة"); return; }
         if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; }
         final String caption = r.caption == null ? "" : r.caption; final String srcMime = r.cropped != null ? "image/jpeg" : (r.mime == null ? "" : r.mime);
-        toast(this, "جاري إرسال الصورة…");
         new Thread(() -> {
             String data = null, outMime = srcMime; final String thumb = ChatMediaUp.tinyThumb(file, false);
             try {
@@ -739,7 +767,6 @@ public class GroupRoomActivity extends Activity {
         if (!canSend("media", me(), meta)) { toast(this, "إرسال الوسائط غير مسموح لك في هذه المجموعة"); return; }
         if (file.length() > ChatMediaUp.MAX_VIDEO_MB * 1048576L) { toast(this, "حجم المقطع كبير (الأقصى " + ChatMediaUp.MAX_VIDEO_MB + " ميجا)"); return; }
         final String caption = r.caption == null ? "" : r.caption; final long total = file.length();
-        toast(this, "جاري رفع الفيديو (" + ChatMediaUp.fmtVP(total) + ")…");
         new Thread(() -> {
             final String thumb = ChatMediaUp.tinyThumb(file, true);
             try {

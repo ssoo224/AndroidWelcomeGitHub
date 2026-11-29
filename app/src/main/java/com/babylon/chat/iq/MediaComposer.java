@@ -359,19 +359,23 @@ final class MediaComposer {
         cap.setOnFocusChangeListener((v, has) -> cap.setBackground(shape(cField, 12, has ? GOLD : cLine, 1)));
         if (editId != null && editCaption.length() > 0) cap.setText(editCaption);
         sendBtn = new FrameLayout(act);
-        sendBtn.setBackground(goldCircle());
-        goldShadow(sendBtn, 6);
+        {   // نفس مربع زر الإرسال في المحادثة: 40dp ، تدرّج 145deg ، انحناء 15/15/7/15 ، بلا ظل
+            GradientDrawable sg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, Tk.accentPair(0xFFF5D875, 0xFFB98B23));
+            float rr = dp(15), rs = dp(7);
+            sg.setCornerRadii(new float[]{rr, rr, rr, rr, rs, rs, rr, rr});
+            sendBtn.setBackground(sg);
+        }
         ImageView si = new ImageView(act);
         si.setImageResource(R.drawable.ic_send_up_21);   // نفس سهم الإرسال في المحادثة
-        si.setColorFilter(0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
-        FrameLayout.LayoutParams sil = new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER);
+        si.setColorFilter(Tk.chatPal != null ? Tk.chatPal.textMine : 0xFFFFFFFF, android.graphics.PorterDuff.Mode.SRC_IN);
+        FrameLayout.LayoutParams sil = new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER);
         sendBtn.addView(si, sil);
         sendBtn.setContentDescription("إرسال");
         sendBtn.setOnClickListener(v -> doSend());
         BabylonFx.press(sendBtn, 0.93f);
         foot.addView(cap, new LinearLayout.LayoutParams(0, -2, 1f));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(px(48), px(48));
-        sl.setMarginStart(dp(10));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(dp(40), dp(40));
+        sl.setMarginStart(dp(10)); sl.gravity = Gravity.CENTER_VERTICAL;
         foot.addView(sendBtn, sl);
         root.addView(foot, new LinearLayout.LayoutParams(-1, -2));
 

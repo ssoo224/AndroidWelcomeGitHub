@@ -299,8 +299,7 @@ final class SearchPage {
         it.username = nz(d.getString("username"));
         it.photo = firstNonEmpty(d.getString("avatarUrl"), d.getString("photo"));
         it.hideAvatar = Boolean.TRUE.equals(d.getBoolean("hideAvatar"));
-        it.verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || Boolean.TRUE.equals(d.getBoolean("isDev"))
-                || "ali".equalsIgnoreCase(it.username);
+        it.verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || DevAccess.isDevEmail(d.getString("email"));
         return it;
     }
 

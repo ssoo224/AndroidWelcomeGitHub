@@ -224,26 +224,59 @@ final class MediaViewer {
         try { if (d != null) d.dismiss(); } catch (Throwable ignored) { }
     }
 
+    // ------------------------------------------------------------------ كاش الصور (ذاكرة + قرص): الصورة تُحمَّل مرة واحدة فقط
+    private static final android.util.LruCache<String, Bitmap> MEM = new android.util.LruCache<String, Bitmap>(Math.max(8 * 1024 * 1024, (int) (Runtime.getRuntime().maxMemory() / 6))) {
+        @Override protected int sizeOf(String k, Bitmap v) { return v.getByteCount(); }
+    };
+    private static String cacheKey(String src) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
+            byte[] h = md.digest(src.getBytes("UTF-8")); StringBuilder sb = new StringBuilder();
+            for (byte x : h) sb.append(String.format("%02x", x)); return sb.toString();
+        } catch (Throwable e) { return String.valueOf(src.hashCode()); }
+    }
+    private java.io.File diskFile(String src) {
+        java.io.File dir = new java.io.File(act.getCacheDir(), "viewer_img"); dir.mkdirs();
+        return new java.io.File(dir, cacheKey(src));
+    }
+    private static void trimDisk(java.io.File dir) {   // يبقي أحدث ~60 ملفاً فقط
+        try {
+            java.io.File[] fs = dir.listFiles(); if (fs == null || fs.length <= 60) return;
+            java.util.Arrays.sort(fs, (a, b2) -> Long.compare(a.lastModified(), b2.lastModified()));
+            for (int i = 0; i < fs.length - 60; i++) fs[i].delete();
+        } catch (Throwable ignored) { }
+    }
+
     // ------------------------------------------------------------------ صورة
     private void buildImage(final String src) {
         final ZoomImage zi = new ZoomImage(act);
         stage.addView(zi, new FrameLayout.LayoutParams(-1, -1));
-        final ProgressBar imgSpin = new ProgressBar(act);   // مؤشر تحميل حتى تظهر الصورة
+        final boolean isHttp = src.startsWith("http"); final String ck = isHttp ? cacheKey(src) : null;
+        if (ck != null) { Bitmap hit = MEM.get(ck); if (hit != null && !hit.isRecycled()) { zi.setBmp(hit); return; } }   // موجودة في الذاكرة: تظهر فوراً بلا دوّارة
+        final ProgressBar imgSpin = new ProgressBar(act);   // مؤشر تحميل حتى تظهر الصورة (أول مرة فقط)
         imgSpin.setIndeterminateTintList(ColorStateList.valueOf(GOLD));
         stage.addView(imgSpin, new FrameLayout.LayoutParams(px(38), px(38), Gravity.CENTER));
         new Thread(() -> {
             Bitmap b = null;
             try {
                 byte[] bytes;
-                if (src.startsWith("http")) {
-                    HttpURLConnection c = (HttpURLConnection) new URL(src).openConnection();
-                    c.setConnectTimeout(15000); c.setReadTimeout(25000);
-                    InputStream is = c.getInputStream();
-                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                    byte[] buf = new byte[16384]; int n;
-                    while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
-                    is.close(); c.disconnect();
-                    bytes = bo.toByteArray();
+                if (isHttp) {
+                    java.io.File df = diskFile(src);
+                    if (df.exists() && df.length() > 0) {   // محمّلة سابقاً على القرص: لا إنترنت
+                        java.io.FileInputStream fi = new java.io.FileInputStream(df); ByteArrayOutputStream fb2 = new ByteArrayOutputStream();
+                        byte[] fbuf = new byte[16384]; int fn; while ((fn = fi.read(fbuf)) > 0) fb2.write(fbuf, 0, fn); fi.close();
+                        bytes = fb2.toByteArray(); df.setLastModified(System.currentTimeMillis());
+                    } else {
+                        HttpURLConnection c = (HttpURLConnection) new URL(src).openConnection();
+                        c.setConnectTimeout(15000); c.setReadTimeout(25000);
+                        InputStream is = c.getInputStream();
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384]; int n;
+                        while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                        is.close(); c.disconnect();
+                        bytes = bo.toByteArray();
+                        try { java.io.File tmp = new java.io.File(df.getPath() + ".tmp"); java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp); fo.write(bytes); fo.close(); if (!tmp.renameTo(df)) tmp.delete(); trimDisk(df.getParentFile()); } catch (Throwable ignored) { }
+                    }
                 } else if (src.startsWith("data:") && src.indexOf(',') > 0) bytes = Base64.decode(src.substring(src.indexOf(',') + 1), Base64.DEFAULT);
                 else bytes = Base64.decode(src, Base64.DEFAULT);
                 BitmapFactory.Options o = new BitmapFactory.Options();
@@ -254,6 +287,7 @@ final class MediaViewer {
                 BitmapFactory.Options o2 = new BitmapFactory.Options();
                 o2.inSampleSize = s;
                 b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o2);
+                if (b != null && ck != null) MEM.put(ck, b);
             } catch (Throwable ignored) { }
             final Bitmap fb = b;
             uiH.post(() -> { imgSpin.setVisibility(View.GONE); if (dlg == null) return; if (fb == null) { AppToast.show(act, "تعذر عرض الصورة"); close(); } else zi.setBmp(fb); });

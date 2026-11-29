@@ -2455,7 +2455,6 @@ public class MassActivity extends Activity {
                     if (userName.isEmpty()) userName = "Mohammed";
                     if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
                     if (userGov.isEmpty()) userGov = "المثنى";
-                    if (userEmail.isEmpty()) userEmail = "hamodeygame45@gmail.com";
                     long created = j.optLong("createdAt", System.currentTimeMillis());
                     userJoin = new SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(new Date(created));
                     myStoryUntil = j.optLong("storyUntil", 0L);
@@ -2508,7 +2507,6 @@ public class MassActivity extends Activity {
                             try { buildStories(); } catch (Throwable ignored) { }   // حرف «قصتي» بعد وصول الاسم
                                     if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
                             if (userGov.isEmpty()) userGov = "المثنى";
-                            if (userEmail.isEmpty()) userEmail = "hamodeygame45@gmail.com";
                             if (createdAt == null) createdAt = System.currentTimeMillis();
 
                             userJoin = new SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(new Date(createdAt));
@@ -3538,8 +3536,7 @@ public class MassActivity extends Activity {
                 String nm = firstNonEmpty(d.getString("name"), d.getString("displayName"), otherName);
                 String un = firstNonEmpty(d.getString("username"), otherUser);
                 otherName = nm; otherUser = un; otherOrigName = nm;
-                boolean verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || Boolean.TRUE.equals(d.getBoolean("isDev"))
-                        || "ali".equalsIgnoreCase(un);
+                boolean verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || DevAccess.isDevEmail(d.getString("email"));
                 otherVerified = verified;
                 TextView oName = tv("otherHeaderName");
                 if (oName != null) oName.setText(verified ? withVerified(dispName(otherUid, nm)) : dispName(otherUid, nm));
@@ -6353,6 +6350,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 LinearLayout msgArea = (LinearLayout) v("messagesArea");
                 if (msgArea != null) msgArea.addView(b);
                 style(b);
+                SendFx.watch(act, b, bodyOf(text), mine);   // رسالة أُرسلت للتو: تخرج من الحقل بحركة سريعة
                 return b;
             }
 
@@ -7082,8 +7080,11 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         TextView rp = tv("replyPreviewText");
                         if (rp != null) rp.setText(MsgViews.iconize(act, replyText, rp.getCurrentTextColor(), 14));
                         vis("replyPreviewBar", true);
-                        EditText mi = et("messageInput");
-                        if (mi != null) mi.requestFocus();
+                        final EditText mi = et("messageInput");
+                        if (mi != null) {
+                            mi.requestFocus();
+                            mi.postDelayed(() -> { try { ((InputMethodManager) act.getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(mi, 0); } catch (Throwable ignored) { } }, 120);   // الكيبورد يفتح تلقائياً عند الرد
+                        }
                     }
                     @Override public void copy() {
                         ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -8495,6 +8496,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     return;
                 }
 
+                SendFx.arm(et("messageInput"), fullText);   // حركة خروج الفقاعة من الحقل
                 Map<String, Object> msg = new HashMap<>();
                 msg.put("type", "text");
                 msg.put("text", fullText);
@@ -8717,7 +8719,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 if (!isVid && !isImg) { toast("اختر صورة أو فيديو فقط"); return; }
                 if (isVid && sz > ChatMediaUp.MAX_VIDEO_MB * 1048576L) { toast("حجم المقطع كبير (الأقصى " + ChatMediaUp.MAX_VIDEO_MB + " ميجا)"); return; }
                 if (isImg && sz > 15L * 1048576L) { toast("الصورة كبيرة جداً"); return; }
-                if (sz > 20L * 1048576L) toast("جاري تجهيز الملف…");
                 int di = name.lastIndexOf('.');
                 final String ext = di >= 0 && name.length() - di <= 6 ? name.substring(di) : (isVid ? ".mp4" : ".jpg");
                 new Thread(() -> {
@@ -9422,7 +9423,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             void uploadImage(Uri uri) {
                 if (currentChatId.isEmpty()) return;
-                toast("جاري معالجة الصورة...");
                 new Thread(() -> {
                     try {
                         final String b64 = encodeImage(uri, 1280, 640 * 1024, false);
@@ -10850,11 +10850,10 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             /** يبني قائمة الأجهزة في صفحة الجلسات. */
             // ================= لوحة المطور =================
-            /** المخوّلون بلوحة المطور: اسم المستخدم mohamed أو ali (بغض النظر عن حالة الأحرف و@). */
+            /** المخوّلون بلوحة المطور: حسابان محدّدان بالإيميل فقط (hamodeygame45@gmail.com ، anldheb429@gmail.com) لا بالمعرّف ولا اليوزر. */
             boolean isDeveloper() {
-                String u = userUsername == null ? "" : userUsername.trim().toLowerCase(java.util.Locale.ROOT);
-                if (u.startsWith("@")) u = u.substring(1);
-                return u.equals("mohamed") || u.equals("ali");
+                // إيميل حساب تسجيل الدخول الفعلي فقط؛ userEmail لا يُعتمد لأن له قيمة افتراضية عند خلوّه
+                try { return mAuth != null && mAuth.getCurrentUser() != null && DevAccess.isDevEmail(mAuth.getCurrentUser().getEmail()); } catch (Throwable e) { return false; }
             }
 
             void syncDevVisibility() { try { vis("devSection", isDeveloper()); } catch (Throwable ignored) { } }

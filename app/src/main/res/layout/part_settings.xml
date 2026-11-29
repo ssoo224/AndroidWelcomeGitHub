@@ -347,7 +347,7 @@
 				</LinearLayout>
 			</LinearLayout>
 
-			<!-- قسم لوحة المطور: يظهر فقط للمستخدمين المخوّلين (mohamed / ali) -->
+			<!-- قسم لوحة المطور: يظهر فقط للمستخدمين المخوّلين (حسابا المطورين بالإيميل) -->
 			<LinearLayout
 				android:id="@+id/devSection"
 				android:layout_width="match_parent"

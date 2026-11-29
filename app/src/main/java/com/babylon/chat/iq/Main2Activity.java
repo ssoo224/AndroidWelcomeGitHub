@@ -188,7 +188,7 @@ public class Main2Activity extends Activity {
 
     /** بعد الدخول: الانتقال مباشرة إلى التطبيق. */
     private void afterLogin(final FirebaseUser user) {
-        goToMass("تم تسجيل الدخول بنجاح");
+        goToMass(null);
     }
 
     // ======================= إنشاء حساب =======================
