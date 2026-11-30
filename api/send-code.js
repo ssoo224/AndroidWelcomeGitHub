@@ -1,4 +1,4 @@
-const { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml } = require('./_lib');
+const { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody } = require('./_lib');
 
 const COOLDOWN_MS = 60 * 1000;
 const TTL_MS = 10 * 60 * 1000;
@@ -6,7 +6,7 @@ const TTL_MS = 10 * 60 * 1000;
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'غير مسموح' });
   try {
-    const b = req.body || {};
+    const b = await readBody(req);
     const purpose = String(b.purpose || 'signup');
     if (!PURPOSES[purpose]) return res.status(400).json({ error: 'طلب غير صالح' });
 
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
     } else {
       email = normEmail(b.email);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return res.status(400).json({ error: 'البريد الإلكتروني غير صالح' });
+        return res.status(400).json({ error: 'البريد الإلكتروني غير صالح [v2 ' + purpose + ']' });
       }
       let exists = true;
       try {
