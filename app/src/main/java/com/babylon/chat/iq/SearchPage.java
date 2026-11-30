@@ -912,8 +912,18 @@ final class SearchPage {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
+
+    /** اسم + ختم التوثيق الذهبي بجانبه (للاستخدام من بقية الشاشات). */
+    static CharSequence withSeal(CharSequence name, int sizePx, int gapPx) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(name == null ? "" : name);
+        int at = sb.length();
+        sb.append(' ');
+        sb.setSpan(new SealSpan(sizePx, gapPx), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
     /** يرسم الختم متمركزاً رأسياً مع النص ، ويترك فراغاً بعده (gap:5px بين الاسم والشارة). */
-    private static final class SealSpan extends ReplacementSpan {
+    static final class SealSpan extends ReplacementSpan {
         private final Seal seal = new Seal();
         private final int size, gap;
 

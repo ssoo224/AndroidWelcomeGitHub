@@ -89,7 +89,9 @@ final class GroupsKit {
     }
 
     // ---------- المستخدمون ----------
-    static final class U { String id, name = "مستخدم", username = "", photo = ""; }
+    static final class U { String id, name = "مستخدم", username = "", photo = ""; boolean verified; }
+    /** الاسم مع ختم التوثيق الذهبي إن كان صاحبه موثّقاً/مطوّراً. */
+    static CharSequence badged(U g, CharSequence text, int sizePx, int gapPx) { return g != null && g.verified ? SearchPage.withSeal(text, sizePx, gapPx) : text; }
     static final Map<String, U> GU = new HashMap<>();
     static U user(String uid) { U u = GU.get(uid); if (u == null) { u = new U(); u.id = uid; } return u; }
     static String userName(String uid) { return uid.equals(me()) ? "أنت" : user(uid).name; }
@@ -109,6 +111,7 @@ final class GroupsKit {
         String n = d.getString("name"); if (n == null || n.isEmpty()) n = d.getString("displayName");
         if (n != null && !n.isEmpty()) u.name = n;
         String un = d.getString("username"); if (un != null) u.username = un;
+        u.verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || DevAccess.isDevEmail(d.getString("email"));
         String ph = d.getString("photo"); if (ph == null || ph.isEmpty()) ph = d.getString("avatarUrl");
         if (ph != null) u.photo = ph;
     }
@@ -331,7 +334,7 @@ final class GroupsKit {
         LinearLayout head = new LinearLayout(a); head.setGravity(Gravity.CENTER_VERTICAL); head.setBackground(round(t.card, t.u(20))); head.setPadding(t.u(14), 0, t.u(14), 0);
         Av av = new Av(a, 50 * t.s); av.setUser(uid); av.ring(t.gold, t.u(2), t.u(2), t.card); head.addView(av);
         LinearLayout tx = new LinearLayout(a); tx.setOrientation(LinearLayout.VERTICAL); tx.setPadding(t.u(12), 0, 0, 0);
-        TextView nm = tv(a, t, g.name + (uid.equals(me) ? "  (أنت)" : ""), 16, t.text, true); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); tx.addView(nm);
+        TextView nm = tv(a, t, g.name + (uid.equals(me) ? "  (أنت)" : ""), 16, t.text, true); nm.setText(badged(g, nm.getText(), t.u(16), t.u(4))); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); tx.addView(nm);
         String tt = title(uid, d); String sub = (g.username.isEmpty() ? "" : "@" + g.username) + (tt.isEmpty() ? "" : (g.username.isEmpty() ? "" : " · ") + tt);
         if (!sub.isEmpty()) { TextView st = tv(a, t, sub, 12.5f, t.sub, false); st.setSingleLine(true); LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = t.u(2); tx.addView(st, sp); }
         head.addView(tx, lpw(0, -2, 1)); wrap.addView(head, lp(-1, t.u(64)));

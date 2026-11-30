@@ -963,6 +963,7 @@ public class MassActivity extends Activity {
             TextView chatSelCountTv;
             ImageView chatSelPinIv, chatSelXIv, chatSelDelIv;
             String userName = "", userUsername = "", userBio = "", userGov = "", userEmail = "", userJoin = "";
+            boolean userAllowShort = false, userVerifiedFlag = false;   // استثناءات يمنحها المطوّر: يوزر ثلاثي / توثيق
             String userPhoto = "", shownPhoto = "";
             Bitmap photoBmp = null;
             String otherPhotoRaw = "";                  // نص صورة الشخص المعروض (base64/رابط) لقائمة الصور
@@ -2443,6 +2444,8 @@ public class MassActivity extends Activity {
                     if (j == null || j.optString("name").isEmpty()) return false;
                     userName = j.optString("name");
                     userUsername = j.optString("username");
+                    userAllowShort = j.optBoolean("allowShort", false);
+                    userVerifiedFlag = j.optBoolean("verified", false);
                     syncDevVisibility();
                     userBio = j.optString("bio");
                     userGov = j.optString("gov");
@@ -2490,6 +2493,8 @@ public class MassActivity extends Activity {
                         if (doc.exists()) {
                             userName = safe(doc.getString("name"));
                             userUsername = safe(doc.getString("username"));
+                            userAllowShort = Boolean.TRUE.equals(doc.getBoolean("allowShortUsername"));
+                            userVerifiedFlag = Boolean.TRUE.equals(doc.getBoolean("isVerified"));
                             syncDevVisibility();
                             userBio = safe(doc.getString("bio"));
                             userGov = safe(doc.getString("gov"));
@@ -2516,6 +2521,7 @@ public class MassActivity extends Activity {
                                 cj.put("name", userName); cj.put("username", userUsername); cj.put("bio", userBio);
                                 cj.put("gov", userGov); cj.put("email", userEmail); cj.put("photo", userPhoto);
                                 cj.put("cover", cvId); cj.put("createdAt", createdAt); cj.put("storyUntil", myStoryUntil);
+                                cj.put("allowShort", userAllowShort); cj.put("verified", userVerifiedFlag);
                                 LocalDb.putMyProfile(cj, src != com.google.firebase.firestore.Source.CACHE);
                             } catch (Throwable ignored) { }
                             try { applyProfilePhoto(); } catch (Throwable ignored) { }
@@ -2563,9 +2569,10 @@ public class MassActivity extends Activity {
                 TextView sxAv = tv("sxAvatar");
                 if (sxAv != null) sxAv.setText(letter);
                 TextView pName = tv("pHeaderName");
-                if (pName != null) pName.setText(userName);
+                boolean meVerified = isDeveloper() || userVerifiedFlag;   // المطوّر أو الموثَّق من لوحة المطوّر: شارة بجانب اسمه
+                if (pName != null) pName.setText(meVerified ? withVerified(userName) : userName);
                 TextView sxName = tv("sxName");
-                if (sxName != null) sxName.setText(userName);
+                if (sxName != null) sxName.setText(meVerified ? withVerified(userName) : userName);
                 TextView pUser = tv("pHeaderUser");
                 if (pUser != null) pUser.setText(userUsername.length() > 0 ? "@" + userUsername : "لا يوجد مُعرف");
                 TextView sxUser = tv("sxUser");
@@ -2615,9 +2622,10 @@ public class MassActivity extends Activity {
                 View govV = v("modalGovInput");
                 String gov = (govV instanceof Spinner) ? govs[((Spinner) govV).getSelectedItemPosition()] : userGov;
                 if (n.length() == 0) { toast("اكتب اسم العرض"); return; }
-                if (u.length() > 0 && (u.length() < 5 || !u.matches("[A-Za-z0-9_]+"))) {   // اسم المستخدم اختياري؛ إن كُتب يجب أن يكون صالحاً
+                final int minUser = (isDeveloper() || userAllowShort) ? 3 : 5;   // المطوّرون والمستثنون من لوحة المطوّر: 3 أحرف؛ غيرهم 5 فأكثر
+                if (u.length() > 0 && (u.length() < minUser || !u.matches("[A-Za-z0-9_]+"))) {   // اسم المستخدم اختياري؛ إن كُتب يجب أن يكون صالحاً
                     TextView err = tv("modalUserError");
-                    if (err != null) { err.setText("اسم المستخدم 5 أحرف إنجليزية فأكثر"); err.setVisibility(View.VISIBLE); }
+                    if (err != null) { err.setText("اسم المستخدم " + minUser + " أحرف إنجليزية فأكثر"); err.setVisibility(View.VISIBLE); }
                     return;
                 }
                 if (u.isEmpty()) {   // بلا اسم مستخدم: لا حاجة لفحص التوفر
@@ -3511,24 +3519,8 @@ public class MassActivity extends Activity {
             }
 
             // شارة التوثيق: دائرة ذهبية متدرجة (#d4af37 → #b38f27) وعلامة ✓ داكنة، مثل .verified-badge
-            android.text.SpannableStringBuilder withVerified(String name) {
-                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
-                int sz = dp(20);
-                Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-                android.graphics.Canvas c = new android.graphics.Canvas(bm);
-                android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                pt.setShader(new android.graphics.LinearGradient(0, 0, sz, sz, 0xFFD4AF37, 0xFFB38F27, android.graphics.Shader.TileMode.CLAMP));
-                c.drawCircle(sz / 2f, sz / 2f, sz / 2f, pt);
-                android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                tp.setColor(0xFF0F172A); tp.setTextSize(dp(12)); tp.setFakeBoldText(true); tp.setTextAlign(android.graphics.Paint.Align.CENTER);
-                android.graphics.Paint.FontMetrics fm = tp.getFontMetrics();
-                c.drawText("\u2713", sz / 2f, sz / 2f - (fm.ascent + fm.descent) / 2f, tp);
-                android.graphics.drawable.BitmapDrawable bd = new android.graphics.drawable.BitmapDrawable(act.getResources(), bm);
-                bd.setBounds(0, 0, sz, sz);
-                int start = sb.length();
-                sb.append("\u2713");
-                sb.setSpan(new android.text.style.ImageSpan(bd, android.text.style.ImageSpan.ALIGN_BASELINE), start, start + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                return sb;
+            CharSequence withVerified(String name) {
+                return SearchPage.withSeal(name, dp(16), dp(5));   // نفس الختم الذهبي المسنّن في كل التطبيق
             }
 
             // ملء بيانات الشخص الآخر كما في openUserProfileDirect بالـ HTML
@@ -6360,7 +6352,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             }
 
             void addImageMsg(String url, boolean mine, String time) {
-                FrameLayout frame = new FrameLayout(act);
+                ClipFrame frame = new ClipFrame(act); frame.setRadius(dp(12));
                 int size = Math.min(dp(220), (int) (act.getResources().getDisplayMetrics().widthPixels * 0.68f));
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
                 lp.gravity = mine ? Gravity.RIGHT : Gravity.LEFT;   // المرسَلة يميناً والمستلمة يساراً (مطلق، لا يتأثر بالاتجاه)
@@ -6371,6 +6363,10 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 bg.setColor(dark ? 0xFF202C33 : 0xFFF0F0F0);
                 bg.setCornerRadius(dp(12));
                 frame.setBackground(bg);
+                {   // إطار 1dp بلون الثيم
+                    GradientDrawable bd = new GradientDrawable(); bd.setColor(0x00000000); bd.setCornerRadius(dp(12));
+                    bd.setStroke(dp(1), Tk.chatPal != null ? (Tk.chatPal.accent | 0xFF000000) : (dark ? 0xFFE4C45B : 0xFFC29D30)); frame.setForeground(bd);
+                }
                 frame.setOutlineProvider(new ViewOutlineProvider() {
                     @Override public void getOutline(View v, Outline o) {
                         o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(12));
@@ -8990,9 +8986,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 final int W = ChatMediaUp.mediaWidth(act);
                 final float bsc = ChatMediaUp.bs(act);
                 final int kind = video ? 4 : 1;
-                final FrameLayout mf = new FrameLayout(act);
+                final ClipFrame mf = new ClipFrame(act);
                 final float rTop = dp(hasCap ? 18 : 16), rBot = dp(hasCap ? 8 : 16);
-                final float[] radii = {rTop, rTop, rTop, rTop, rBot, rBot, rBot, rBot};
+                final float[] radii = {rTop, rTop, rTop, rTop, rBot, rBot, rBot, rBot}; mf.setRadii(radii);
+                {   // إطار 1dp بلون الثيم حول الصورة/الفيديو
+                    GradientDrawable bd = new GradientDrawable(); bd.setColor(0x00000000); bd.setCornerRadii(radii);
+                    bd.setStroke(dp(1), Tk.chatPal != null ? (Tk.chatPal.accent | 0xFF000000) : (dark ? 0xFFE4C45B : 0xFFC29D30)); mf.setForeground(bd);
+                }
                 mf.setClipToOutline(true);
                 mf.setBackgroundColor(video ? 0xFF000000 : (dark ? 0xFF202C33 : 0xFFF0F0F0));
                 mf.setOutlineProvider(new ViewOutlineProvider() {
@@ -10962,6 +10962,100 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 });
             }
 
+
+            // ---- استثناءات المستخدمين: يوزر ثلاثي + توثيق (منفصلان) بحسب اليوزر نيم
+            LinearLayout devExList;
+
+            void devExSwitch(LinearLayout card, String label, final String field, boolean on, final com.google.firebase.firestore.DocumentReference ref) {
+                if (card.getChildCount() > 0) {
+                    View ln = new View(act);
+                    ln.setBackgroundColor(cBorder());
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 1);
+                    lp.setMargins(dp(14), 0, dp(14), 0);
+                    card.addView(ln, lp);
+                }
+                LinearLayout r = new LinearLayout(act);
+                r.setOrientation(LinearLayout.HORIZONTAL);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(dp(16), dp(10), dp(16), dp(10));
+                r.addView(sessText(label, 14f, cText(), false), new LinearLayout.LayoutParams(0, -2, 1f));
+                final android.widget.Switch sw = new android.widget.Switch(act);
+                sw.setChecked(on);
+                if (Build.VERSION.SDK_INT >= 23) {
+                    int[][] st = {{android.R.attr.state_checked}, {}};
+                    sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{cGold(), 0xFF9AA5B1}));
+                    sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{androidx_blend(cSf(), cGold(), 0.45f), cBorder()}));
+                }
+                final boolean[] busy = {false};
+                sw.setOnCheckedChangeListener((b, chk) -> {
+                    if (busy[0] || !isDeveloper()) return;
+                    Object val = chk ? (Object) Boolean.TRUE : com.google.firebase.firestore.FieldValue.delete();
+                    ref.update(field, val)
+                        .addOnSuccessListener(a -> { toast(chk ? "تم التفعيل" : "تم الإلغاء"); devExReload(); })
+                        .addOnFailureListener(e -> { busy[0] = true; sw.setChecked(!chk); busy[0] = false; toast("تعذّر الحفظ: تحقق من قواعد Firestore"); });
+                });
+                r.addView(sw);
+                card.addView(r, new LinearLayout.LayoutParams(-1, -2));
+            }
+
+            LinearLayout devExCard(DocumentSnapshot d) {
+                LinearLayout card = new LinearLayout(act);
+                card.setOrientation(LinearLayout.VERTICAL);
+                card.setBackground(shape(cSf(), 18, cBorder()));
+                String nm = d.getString("name"), un = d.getString("username");
+                devRow(card, nm == null || nm.isEmpty() ? "مستخدم" : nm, un == null || un.isEmpty() ? "(بلا يوزر)" : "@" + un, false);
+                devExSwitch(card, "السماح بيوزر ثلاثي (3 أحرف)", "allowShortUsername", Boolean.TRUE.equals(d.getBoolean("allowShortUsername")), d.getReference());
+                devExSwitch(card, "علامة التوثيق", "isVerified", Boolean.TRUE.equals(d.getBoolean("isVerified")), d.getReference());
+                return card;
+            }
+
+            void devExSearch(String raw, final LinearLayout out) {
+                if (!isDeveloper()) return;
+                final String u = raw == null ? "" : raw.trim().replace("@", "");
+                out.removeAllViews();
+                if (u.isEmpty()) { toast("اكتب اليوزر نيم أولاً"); return; }
+                out.addView(sessText("جارٍ البحث…", 13f, cMuted(), false));
+                final Runnable notFound = () -> { out.removeAllViews(); out.addView(sessText("لا يوجد مستخدم بهذا اليوزر", 13.5f, cRed(), true)); };
+                final com.google.android.gms.tasks.OnSuccessListener<DocumentSnapshot> show = d -> {
+                    out.removeAllViews();
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
+                    out.addView(devExCard(d), lp);
+                };
+                db.collection("users").whereEqualTo("username", u).limit(1).get()
+                    .addOnSuccessListener(qs -> {
+                        if (!qs.isEmpty()) { show.onSuccess(qs.getDocuments().get(0)); return; }
+                        if (u.indexOf('/') >= 0) { notFound.run(); return; }
+                        // احتياط: لصق UID مباشرة (لمن ليس له يوزر بعد)
+                        db.collection("users").document(u).get()
+                            .addOnSuccessListener(d -> { if (d.exists()) show.onSuccess(d); else notFound.run(); })
+                            .addOnFailureListener(e -> notFound.run());
+                    })
+                    .addOnFailureListener(e -> { out.removeAllViews(); out.addView(sessText("تعذّر البحث، تحقق من الاتصال وقواعد Firestore", 13.5f, cRed(), true)); });
+            }
+
+            void devExReload() {
+                final LinearLayout list = devExList;
+                if (list == null || !isDeveloper()) return;
+                final Map<String, DocumentSnapshot> found = new java.util.LinkedHashMap<>();
+                final int[] left = {2};
+                final boolean[] failed = {false};
+                final Runnable done = () -> {
+                    if (--left[0] > 0 || list != devExList) return;
+                    list.removeAllViews();
+                    if (failed[0] && found.isEmpty()) { list.addView(sessText("تعذّر تحميل القائمة، تحقق من قواعد Firestore", 13.5f, cRed(), true)); return; }
+                    if (found.isEmpty()) { list.addView(sessText("لا يوجد مستثنون بعد", 13.5f, cMuted(), false)); return; }
+                    for (DocumentSnapshot d : found.values()) {
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.bottomMargin = dp(10);
+                        list.addView(devExCard(d), lp);
+                    }
+                };
+                for (String field : new String[]{"allowShortUsername", "isVerified"}) {
+                    db.collection("users").whereEqualTo(field, true).limit(100).get()
+                        .addOnSuccessListener(qs -> { for (DocumentSnapshot d : qs.getDocuments()) found.put(d.getId(), d); done.run(); })
+                        .addOnFailureListener(e -> { failed[0] = true; done.run(); });
+                }
+            }
+
             void buildDevPanel() {
                 final LinearLayout box = (LinearLayout) v("devList");
                 if (box == null) return;
@@ -11015,6 +11109,43 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 box.addView(devBcLog, new LinearLayout.LayoutParams(-1, -2));
                 ((LinearLayout.LayoutParams) devBcLog.getLayoutParams()).bottomMargin = dp(18);
                 listenBroadcastLog();
+
+                // ---- استثناءات المستخدمين (يوزر ثلاثي + توثيق، كلٌّ على حدة)
+                TextView tx0 = sessText("استثناءات المستخدمين", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams tx0p = new LinearLayout.LayoutParams(-2, -2); tx0p.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(tx0, tx0p);
+                TextView txInfo = sessText("ابحث باليوزر نيم ثم فعّل «يوزر ثلاثي» و/أو «التوثيق» لصاحبه. سحب الاستثناء لا يغيّر يوزره الحالي.", 12f, cMuted(), false);
+                txInfo.setLineSpacing(0, 1.2f);
+                LinearLayout.LayoutParams txip = new LinearLayout.LayoutParams(-1, -2); txip.setMargins(dp(6), 0, dp(6), dp(10));
+                box.addView(txInfo, txip);
+                final EditText exIn = new EditText(act);
+                exIn.setHint("@username");
+                exIn.setHintTextColor(cMuted());
+                exIn.setTextColor(cText());
+                exIn.setTextSize(15);
+                exIn.setSingleLine(true);
+                exIn.setTextDirection(View.TEXT_DIRECTION_LTR);
+                exIn.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+                exIn.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                exIn.setBackground(shape(dark ? 0xFF0F1923 : 0xFFF4F7FB, 14, cBorder()));
+                exIn.setPadding(dp(14), dp(12), dp(14), dp(12));
+                LinearLayout.LayoutParams exil = new LinearLayout.LayoutParams(-1, -2); exil.bottomMargin = dp(10);
+                box.addView(exIn, exil);
+                final LinearLayout exRes = new LinearLayout(act);
+                exRes.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams exbp = new LinearLayout.LayoutParams(-1, dp(46)); exbp.bottomMargin = dp(12);
+                box.addView(devBtn("بحث", false, x -> devExSearch(exIn.getText().toString(), exRes)), exbp);
+                LinearLayout.LayoutParams exrp = new LinearLayout.LayoutParams(-1, -2);
+                box.addView(exRes, exrp);
+                TextView tx1 = sessText("المستثنون حالياً", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams tx1p = new LinearLayout.LayoutParams(-2, -2); tx1p.setMargins(dp(6), dp(6), dp(6), dp(8));
+                box.addView(tx1, tx1p);
+                devExList = new LinearLayout(act);
+                devExList.setOrientation(LinearLayout.VERTICAL);
+                devExList.addView(sessText("جارٍ التحميل…", 13f, cMuted(), false));
+                LinearLayout.LayoutParams exlp = new LinearLayout.LayoutParams(-1, -2); exlp.bottomMargin = dp(18);
+                box.addView(devExList, exlp);
+                devExReload();
 
                 TextView t1 = sessText("الحساب", 12.5f, cGold(), true);
                 LinearLayout.LayoutParams t1p = new LinearLayout.LayoutParams(-2, -2); t1p.setMargins(dp(6), 0, dp(6), dp(8));

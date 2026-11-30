@@ -197,8 +197,9 @@ public final class MsgMenu {
         java.util.ArrayList<ImageView> swapped = new java.util.ArrayList<>();
         java.util.ArrayList<android.graphics.drawable.Drawable> orig = new java.util.ArrayList<>();
         swapAnimated(anchor, swapped, orig);
+        ClipFrame.snap = true;   // قصّ زوايا إطارات الصور/الفيديو أثناء اللقطة فقط
         try { anchor.draw(new Canvas(ab)); }
-        finally { for (int i = 0; i < swapped.size(); i++) swapped.get(i).setImageDrawable(orig.get(i)); }
+        finally { ClipFrame.snap = false; for (int i = 0; i < swapped.size(); i++) swapped.get(i).setImageDrawable(orig.get(i)); }
         return ab;
     }
 

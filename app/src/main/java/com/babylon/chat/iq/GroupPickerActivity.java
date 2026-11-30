@@ -102,7 +102,7 @@ public class GroupPickerActivity extends Activity {
         for (final String u : ids) {
             final U g = user(u); boolean on = selected.contains(u); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(t.u(16), t.u(9), t.u(16), t.u(9));
             Av av = new Av(this, 48 * t.s); av.setUser(u); r.addView(av, lp(t.k(48), t.k(48))); LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(t.u(13), 0, t.u(13), 0);
-            x.addView(tv(this, t, g.name, 15.5f, t.text, true)); if (!g.username.isEmpty()) { TextView us = tv(this, t, "@" + g.username, 13, t.sub, false); LinearLayout.LayoutParams up = lp(-2, -2); up.topMargin = t.u(1); x.addView(us, up); } r.addView(x, lpw(0, -2, 1));
+            TextView gn1 = tv(this, t, g.name, 15.5f, t.text, true); gn1.setText(badged(g, gn1.getText(), t.u(16), t.u(4))); x.addView(gn1); if (!g.username.isEmpty()) { TextView us = tv(this, t, "@" + g.username, 13, t.sub, false); LinearLayout.LayoutParams up = lp(-2, -2); up.topMargin = t.u(1); x.addView(us, up); } r.addView(x, lpw(0, -2, 1));
             FrameLayout ck = new FrameLayout(this); android.graphics.drawable.GradientDrawable cd;
             if (on) { cd = goldGrad(0, true); cd.setStroke(t.u(2), 0xFFD3A93B); ck.addView(icon(this, IC_CHECK, 0xFFFFFFFF, 15).width(3.2f), center(this, 15)); } else { cd = new android.graphics.drawable.GradientDrawable(); cd.setShape(android.graphics.drawable.GradientDrawable.OVAL); cd.setColor(0); cd.setStroke(t.u(2), t.sub); ck.setAlpha(.55f); }
             ck.setBackground(cd); r.addView(ck, lp(t.k(20), t.k(20))); r.setOnClickListener(v -> { toggle(u); renderChips(); renderList(); }); listBox.addView(r);
@@ -135,7 +135,7 @@ public class GroupPickerActivity extends Activity {
         LinearLayout hd = new LinearLayout(this); hd.setGravity(Gravity.CENTER_VERTICAL); hd.setPadding(t.u(16), t.u(14), t.u(16), t.u(6)); FrameLayout hic = new FrameLayout(this); hic.setBackground(round(0x24C99A1C, t.u(11))); hic.addView(icon(this, IC_USERS, t.gold, 19), center(this, 19)); hd.addView(hic, lp(t.k(32), t.k(32)));
         TextView ht = tv(this, t, memberWord(selected.size() + 1), 14.5f, t.text, true); ht.setPadding(t.u(10), 0, 0, 0); hd.addView(ht); card.addView(hd);
         for (String u : selected) { U g = user(u); LinearLayout r = new LinearLayout(this); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(t.u(16), t.u(9), t.u(16), t.u(9)); Av av = new Av(this, 48 * t.s); av.setUser(u); r.addView(av, lp(t.k(48), t.k(48)));
-            LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(t.u(13), 0, 0, 0); x.addView(tv(this, t, g.name, 15.5f, t.text, true)); if (!g.username.isEmpty()) x.addView(tv(this, t, "@" + g.username, 13, t.sub, false)); r.addView(x); card.addView(r); }
+            LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(t.u(13), 0, 0, 0); TextView gn2 = tv(this, t, g.name, 15.5f, t.text, true); gn2.setText(badged(g, gn2.getText(), t.u(16), t.u(4))); x.addView(gn2); if (!g.username.isEmpty()) x.addView(tv(this, t, "@" + g.username, 13, t.sub, false)); r.addView(x); card.addView(r); }
         LinearLayout.LayoutParams clp = lp(-1, -2); clp.setMargins(t.u(14), t.u(12), t.u(14), t.u(96)); in.addView(card, clp);
         root.addView(col, new FrameLayout.LayoutParams(-1, -1)); FrameLayout f = makeFab(IC_CHECK); f.setOnClickListener(v -> create());
     }
