@@ -66,4 +66,21 @@ function emailHtml(purpose, code) {
 </div>`;
 }
 
-module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml };
+// قراءة جسم الطلب مهما كان شكله (object / نص / Buffer / stream)
+async function readBody(req) {
+  let b = req.body;
+  if (Buffer.isBuffer(b)) b = b.toString('utf8');
+  if (typeof b === 'string') {
+    try { return JSON.parse(b) || {}; } catch (e) { return {}; }
+  }
+  if (b && typeof b === 'object') return b;
+  try {
+    const chunks = [];
+    for await (const ch of req) chunks.push(ch);
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+
+module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody };
