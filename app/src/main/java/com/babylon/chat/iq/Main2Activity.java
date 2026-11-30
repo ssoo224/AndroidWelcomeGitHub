@@ -229,8 +229,8 @@ public class Main2Activity extends Activity {
 
     // ======================= كود التحقق من البريد =======================
 
-    /** عنوان سيرفر Vercel: غيّر YOUR-PROJECT إلى اسم مشروعك بعد الرفع. */
-    private static final String API_BASE = "https://YOUR-PROJECT.vercel.app";
+    /** عنوان سيرفر Vercel. */
+    private static final String API_BASE = "https://babyllon.vercel.app";
 
     private interface ApiCb { void done(int http, org.json.JSONObject j); }
 
