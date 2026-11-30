@@ -217,23 +217,153 @@ public class Main2Activity extends Activity {
         }
 
         setBusy(binding.btnRegister, true);
-        toast("جارٍ إنشاء الحساب");
+        toast("جارٍ إرسال كود التحقق");
 
-        // 1) إنشاء حساب المصادقة
-        auth.createUserWithEmailAndPassword(email, pass)
-                .addOnSuccessListener(r -> {
-                    final FirebaseUser user = r.getUser();
-                    if (user == null) {
-                        setBusy(binding.btnRegister, false);
-                        toast("حدث خطأ، حاول مرة أخرى");
-                        return;
+        // 1) نرسل كود التحقق إلى البريد، ثم نفتح نافذة إدخال الكود
+        sendCode(email, new Runnable() {
+            @Override public void run() { showCodeDialog(name, email, pass); }
+        }, new Runnable() {
+            @Override public void run() { setBusy(binding.btnRegister, false); }
+        });
+    }
+
+    // ======================= كود التحقق من البريد =======================
+
+    /** عنوان سيرفر Vercel: غيّر YOUR-PROJECT إلى اسم مشروعك بعد الرفع. */
+    private static final String API_BASE = "https://YOUR-PROJECT.vercel.app";
+
+    private interface ApiCb { void done(int http, org.json.JSONObject j); }
+
+    private static org.json.JSONObject jo(String... kv) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try { for (int i = 0; i + 1 < kv.length; i += 2) o.put(kv[i], kv[i + 1]); } catch (Exception ignored) { }
+        return o;
+    }
+
+    private String errMsg(int http, org.json.JSONObject j) {
+        if (http == -1) return "تعذّر الاتصال، تحقق من الإنترنت";
+        return j.optString("error", "حدث خطأ، حاول مرة أخرى");
+    }
+
+    private void api(final String path, final org.json.JSONObject body, final ApiCb cb) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                int code = -1;
+                org.json.JSONObject out = new org.json.JSONObject();
+                java.net.HttpURLConnection c = null;
+                try {
+                    c = (java.net.HttpURLConnection) new java.net.URL(API_BASE + path).openConnection();
+                    c.setRequestMethod("POST");
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                    c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                    code = c.getResponseCode();
+                    java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (is != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[2048];
+                        int n;
+                        while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                        try { out = new org.json.JSONObject(bo.toString("UTF-8")); } catch (Exception ignored) { }
                     }
-                    saveProfile(user, name, email);   // اسم المستخدم اختياري: يُضاف لاحقاً من تعديل الملف الشخصي
-                })
-                .addOnFailureListener(e -> {
-                    setBusy(binding.btnRegister, false);
-                    toast(registerError(e));
+                } catch (Exception e) {
+                    code = -1;
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final int fc = code;
+                final org.json.JSONObject fo = out;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { if (!isFinishing()) cb.done(fc, fo); }
                 });
+            }
+        }).start();
+    }
+
+    private void sendCode(String email, final Runnable ok, final Runnable fail) {
+        api("/api/send-code", jo("email", email), new ApiCb() {
+            @Override public void done(int http, org.json.JSONObject j) {
+                if (http == 200) { if (ok != null) ok.run(); }
+                else { toast(errMsg(http, j)); if (fail != null) fail.run(); }
+            }
+        });
+    }
+
+    private void showCodeDialog(final String name, final String email, final String pass) {
+        final float d = getResources().getDisplayMetrics().density;
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        et.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
+        et.setGravity(android.view.Gravity.CENTER);
+        et.setTextSize(24);
+        et.setLetterSpacing(0.3f);
+        et.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
+        wrap.setPadding((int) (24 * d), (int) (8 * d), (int) (24 * d), 0);
+        wrap.addView(et);
+
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this,
+                dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("تأكيد البريد الإلكتروني")
+                .setMessage("أرسلنا كوداً من 6 أرقام إلى\n" + email)
+                .setView(wrap)
+                .setCancelable(false)
+                .setPositiveButton("تأكيد", null)
+                .setNeutralButton("إعادة الإرسال", null)
+                .setNegativeButton("إلغاء", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface di, int w) { setBusy(binding.btnRegister, false); }
+                })
+                .create();
+        dlg.show();
+
+        final android.widget.Button okBtn = dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+        final android.widget.Button resendBtn = dlg.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);
+
+        okBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                final String code = et.getText().toString().trim();
+                if (code.length() != 6) { et.setError("اكتب الكود كاملاً (6 أرقام)"); return; }
+                okBtn.setEnabled(false);
+                api("/api/verify-code", jo("email", email, "code", code, "password", pass, "name", name), new ApiCb() {
+                    @Override public void done(int http, org.json.JSONObject j) {
+                        if (http == 200 && j.optBoolean("ok")) {
+                            dlg.dismiss();
+                            // الحساب أُنشئ من السيرفر: ندخل به ثم نحفظ الملف الشخصي
+                            auth.signInWithEmailAndPassword(email, pass)
+                                    .addOnSuccessListener(r -> {
+                                        FirebaseUser u = r.getUser();
+                                        if (u == null) { setBusy(binding.btnRegister, false); toast("حدث خطأ، حاول مرة أخرى"); return; }
+                                        saveProfile(u, name, email);
+                                    })
+                                    .addOnFailureListener(e -> {
+                                        setBusy(binding.btnRegister, false);
+                                        toast("تم إنشاء الحساب، سجّل الدخول الآن");
+                                        showLogin();
+                                    });
+                        } else {
+                            okBtn.setEnabled(true);
+                            et.setError(errMsg(http, j));
+                        }
+                    }
+                });
+            }
+        });
+
+        resendBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                resendBtn.setEnabled(false);
+                api("/api/send-code", jo("email", email), new ApiCb() {
+                    @Override public void done(int http, org.json.JSONObject j) {
+                        dlg.setMessage(http == 200 ? "تم إرسال كود جديد إلى\n" + email : errMsg(http, j));
+                        resendBtn.postDelayed(new Runnable() {
+                            @Override public void run() { resendBtn.setEnabled(true); }
+                        }, 60000);
+                    }
+                });
+            }
+        });
     }
 
     private void saveProfile(FirebaseUser user, String name, String email) {
