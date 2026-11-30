@@ -1,4 +1,4 @@
-const { admin, db, mailer, crypto, normEmail, docId, hashCode } = require('./_lib');
+const { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml } = require('./_lib');
 
 const COOLDOWN_MS = 60 * 1000;
 const TTL_MS = 10 * 60 * 1000;
@@ -6,20 +6,38 @@ const TTL_MS = 10 * 60 * 1000;
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'غير مسموح' });
   try {
-    const email = normEmail((req.body || {}).email);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: 'البريد الإلكتروني غير صالح' });
+    const b = req.body || {};
+    const purpose = String(b.purpose || 'signup');
+    if (!PURPOSES[purpose]) return res.status(400).json({ error: 'طلب غير صالح' });
+
+    let email;
+    if (purpose === 'login' || purpose === 'delete') {
+      // الدخول والحذف: الإيميل يُؤخذ من توكن المستخدم نفسه (لا يُصدَّق ما يرسله التطبيق)
+      let decoded;
+      try {
+        decoded = await admin.auth().verifyIdToken(String(b.idToken || ''));
+      } catch (e) {
+        return res.status(401).json({ error: 'انتهت الجلسة، حاول مرة أخرى' });
+      }
+      email = normEmail(decoded.email);
+      if (!email) return res.status(400).json({ error: 'لا يوجد بريد لهذا الحساب' });
+    } else {
+      email = normEmail(b.email);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'البريد الإلكتروني غير صالح' });
+      }
+      let exists = true;
+      try {
+        await admin.auth().getUserByEmail(email);
+      } catch (e) {
+        if (e.code === 'auth/user-not-found') exists = false;
+        else throw e;
+      }
+      if (purpose === 'signup' && exists) return res.status(409).json({ error: 'هذا البريد مسجّل مسبقاً' });
+      if (purpose === 'reset' && !exists) return res.status(404).json({ error: 'هذا البريد غير مسجّل' });
     }
 
-    // البريد مسجّل مسبقاً؟
-    try {
-      await admin.auth().getUserByEmail(email);
-      return res.status(409).json({ error: 'هذا البريد مسجّل مسبقاً' });
-    } catch (e) {
-      if (e.code !== 'auth/user-not-found') throw e;
-    }
-
-    const ref = db.collection('emailCodes').doc(docId(email));
+    const ref = db.collection('emailCodes').doc(docId(purpose, email));
     const snap = await ref.get();
     const now = Date.now();
     if (snap.exists && now - (snap.get('sentAt') || 0) < COOLDOWN_MS) {
@@ -27,16 +45,14 @@ module.exports = async (req, res) => {
     }
 
     const code = String(crypto.randomInt(100000, 1000000));
-    await ref.set({ codeHash: hashCode(email, code), expiresAt: now + TTL_MS, attempts: 0, sentAt: now });
+    await ref.set({ codeHash: hashCode(purpose, email, code), expiresAt: now + TTL_MS, attempts: 0, sentAt: now });
 
+    const P = PURPOSES[purpose];
     await mailer.sendMail({
-      from: `"بابل" <${process.env.GMAIL_USER}>`,
+      from: `"Babylon Chat" <${process.env.GMAIL_USER}>`,
       to: email,
-      subject: 'كود التحقق - بابل',
-      html: `<div dir="rtl" style="font-family:Arial,sans-serif;text-align:center;padding:24px">
-        <h2>كود التحقق من بريدك</h2>
-        <div style="font-size:36px;letter-spacing:8px;font-weight:bold;margin:20px 0">${code}</div>
-        <p>صالح لمدة 10 دقائق. إذا لم تطلبه تجاهل هذه الرسالة.</p></div>`,
+      subject: `${P.icon} ${P.title}`,
+      html: emailHtml(purpose, code),
     });
 
     return res.status(200).json({ ok: true });
