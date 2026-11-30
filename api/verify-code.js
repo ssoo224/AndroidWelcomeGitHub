@@ -1,11 +1,11 @@
-const { admin, db, crypto, normEmail, docId, hashCode, PURPOSES } = require('./_lib');
+const { admin, db, crypto, normEmail, docId, hashCode, PURPOSES, readBody } = require('./_lib');
 
 const MAX_ATTEMPTS = 5;
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'غير مسموح' });
   try {
-    const b = req.body || {};
+    const b = await readBody(req);
     const purpose = String(b.purpose || 'signup');
     if (!PURPOSES[purpose]) return res.status(400).json({ error: 'طلب غير صالح' });
 
