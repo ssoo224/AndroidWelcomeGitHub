@@ -83,4 +83,42 @@ async function readBody(req) {
   }
 }
 
-module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody };
+// المطورون (نفس DevAccess.java في التطبيق): وحدهم يرسلون الإذاعات
+const DEV_EMAILS = (process.env.DEV_EMAILS || 'hamodeygame45@gmail.com,anldheb429@gmail.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+// توكنات إشعارات (FCM) لمجموعة مستخدمين: pushTokens/{hash} = { uid, token }
+async function tokensOf(uids) {
+  const out = [];
+  for (let i = 0; i < uids.length; i += 30) {
+    const snap = await db.collection('pushTokens').where('uid', 'in', uids.slice(i, i + 30)).get();
+    snap.forEach((d) => out.push({ id: d.id, token: d.get('token'), uid: d.get('uid') }));
+  }
+  return out;
+}
+
+// إرسال رسالة بيانات (data-only) بأولوية عالية، وتنظيف التوكنات الميتة
+async function sendPush(tokenDocs, data) {
+  const stale = [];
+  for (let i = 0; i < tokenDocs.length; i += 500) {
+    const part = tokenDocs.slice(i, i + 500);
+    const r = await admin.messaging().sendEachForMulticast({
+      tokens: part.map((t) => t.token),
+      data,
+      android: { priority: 'high', ttl: 60 * 60 * 1000 },
+    });
+    r.responses.forEach((x, k) => {
+      const c = x.error && x.error.code;
+      if (!x.success && (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token')) {
+        stale.push(part[k].id);
+      }
+    });
+  }
+  if (stale.length) {
+    const wb = db.batch();
+    stale.forEach((id) => wb.delete(db.collection('pushTokens').doc(id)));
+    await wb.commit();
+  }
+}
+
+module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush };
