@@ -96,24 +96,18 @@
 			android:windowSoftInputMode="adjustResize"
 			android:theme="@style/NoActionBar" />
 
-		<!-- إشعارات الرسائل بدون سيرفر: خدمة أمامية تستمع لـ Firestore -->
+		<!-- إشعارات الرسائل عبر FCM -->
 		<service
-			android:name=".MessageListenerService"
-			android:exported="false"
-			android:foregroundServiceType="remoteMessaging" />
+			android:name=".PushService"
+			android:exported="false">
+			<intent-filter>
+				<action android:name="com.google.firebase.MESSAGING_EVENT" />
+			</intent-filter>
+		</service>
 
 		<receiver
 			android:name=".NotifActionReceiver"
 			android:exported="false" />
-
-		<receiver
-			android:name=".BootReceiver"
-			android:exported="true">
-			<intent-filter>
-				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-			</intent-filter>
-		</receiver>
 
 		<uses-library
 			android:name="org.apache.http.legacy"

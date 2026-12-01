@@ -3805,6 +3805,7 @@ public class MassActivity extends Activity {
                             if (e != null) android.util.Log.e("Babylon", "loadChats failed", e);
                             return;
                         }
+                        try { PushClient.onChats(act.getApplicationContext(), snapshots, myUid); } catch (Throwable ignored) { }   // يُخبر السيرفر بإرسالي ليدفع الإشعار
                         List<Map<String, Object>> temp = new ArrayList<>();
                         for (QueryDocumentSnapshot doc : snapshots) {
                             Map<String, Object> m = doc.getData();
@@ -10928,7 +10929,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 m.put("senderUid", myUid);
                 m.put("senderName", userUsername.isEmpty() ? userName : "@" + userUsername);
                 db.collection("broadcasts").add(m)
-                    .addOnSuccessListener(r -> { field.setText(""); toast("تم إرسال الإذاعة"); })
+                    .addOnSuccessListener(r -> { field.setText(""); toast("تم إرسال الإذاعة"); try { PushClient.pingBroadcast(r.getId()); } catch (Throwable ignored) { } })
                     .addOnFailureListener(e -> toast("تعذر إرسال الإذاعة: تحقق من قواعد Firestore"));
             }
 

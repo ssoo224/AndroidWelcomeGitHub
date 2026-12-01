@@ -29,7 +29,7 @@ import java.util.Map;
 
 /**
  * أدوات إشعارات الرسائل (شكل تيليجرام: صورة المرسل + اسمه + نص الرسالة + زرّا «رد» و«اعتبارها مقروءة»).
- *  - قنوات الإشعارات + تشغيل/إيقاف خدمة الاستماع لـ Firestore (بدون FCM وبدون سيرفر)
+ *  - قنوات الإشعارات + ربط الجهاز بإشعارات FCM
  *  - حالة التطبيق (أمامي/خلفي) والمحادثة المفتوحة: لا إشعار لرسالة وصلت في محادثة تنظر إليها الآن
  *  - تجهيز صورة المرسل الدائرية (base64 / رابط / حرف أول بدون صورة)
  */
@@ -80,12 +80,7 @@ final class Notifier {
         if (Build.VERSION.SDK_INT < 26) return;
         try {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm.getNotificationChannel(SERVICE_CHANNEL) == null) {   // إشعار الخدمة الدائمة: صامت ومصغّر
-                NotificationChannel sc = new NotificationChannel(SERVICE_CHANNEL, "التشغيل في الخلفية", NotificationManager.IMPORTANCE_MIN);
-                sc.setDescription("يبقي التطبيق متصلاً لاستقبال الرسائل");
-                sc.setShowBadge(false);
-                nm.createNotificationChannel(sc);
-            }
+            try { nm.deleteNotificationChannel(SERVICE_CHANNEL); } catch (Throwable ignored) { }   // لا إشعار دائم بعد الآن (FCM بدل الخدمة الأمامية)
             try { nm.deleteNotificationChannel("babylon_messages"); nm.deleteNotificationChannel("babylon_messages_v2"); } catch (Throwable ignored) { }   // القناة القديمة بصوت الهاتف
             if (nm.getNotificationChannel(CHANNEL_SILENT) == null) {
                 NotificationChannel q = new NotificationChannel(CHANNEL_SILENT, "الرسائل (بلا صوت)", NotificationManager.IMPORTANCE_HIGH);
@@ -133,12 +128,12 @@ final class Notifier {
     static void register(Context c, final String uid) {
         if (uid == null || uid.isEmpty()) return;
         ensureChannel(c);
-        try { MessageListenerService.start(c); } catch (Throwable ignored) { }
+        try { PushClient.register(c); } catch (Throwable ignored) { }   // ربط الجهاز بالحساب لإشعارات FCM
     }
 
     /** عند تسجيل الخروج: إيقاف الخدمة وإزالة كل الإشعارات. */
     static void unregister(Context c, final String uid) {
-        try { c.stopService(new android.content.Intent(c, MessageListenerService.class)); } catch (Throwable ignored) { }
+        try { PushClient.unregister(c); } catch (Throwable ignored) { }
         try { NotificationManagerCompat.from(c).cancelAll(); } catch (Throwable ignored) { }
     }
 
