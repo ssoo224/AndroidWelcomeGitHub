@@ -123,9 +123,25 @@ final class PushClient {
         final FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null) return;
         u.getIdToken(false).addOnSuccessListener(r -> new Thread(() -> {
-            int code = post("/api/notify", EmailCode.jo("idToken", r.getToken(), "chatId", chatId, "ts", String.valueOf(ts)));
+            Object[] res = postResp("/api/notify", EmailCode.jo("idToken", r.getToken(), "chatId", chatId, "ts", String.valueOf(ts)));
+            int code = (Integer) res[0];
+            JSONObject j = (JSONObject) res[1];
             if (code != 200) sp(c).edit().remove("p_" + chatId).apply();   // فشل (إنترنت/سيرفر): نسمح بمحاولة لاحقة
+            try { devHint(u, code, j); } catch (Throwable ignored) { }
         }).start());
+    }
+
+    /** للمطوّر فقط: إذا لم يُرسَل إشعار الرسالة لأي سبب، تظهر رسالة صغيرة تشرح السبب (لا تظهر عند النجاح). */
+    private static void devHint(FirebaseUser u, int code, JSONObject j) {
+        if (u == null || !DevAccess.isDevEmail(u.getEmail())) return;
+        String sk = j.optString("skipped", "");
+        String msg = null;
+        if (code == -1) msg = "إشعار الرسالة: تعذّر الاتصال بالسيرفر";
+        else if (code != 200) msg = "إشعار الرسالة: السيرفر رفض (" + code + ") " + j.optString("error", "") + " " + j.optString("detail", "");
+        else if (!sk.isEmpty()) { if (!"dup".equals(sk)) msg = "إشعار الرسالة لم يُرسل: " + sk; }
+        else if (j.optInt("devices", 0) == 0) msg = j.optInt("blocked", 0) > 0 ? "المستلم حاظرك: ما يوصله إشعار" : "المستلم ما عنده جهاز مسجّل للإشعارات (لازم يفتح النسخة الجديدة ويسجّل دخول)";
+        else if (j.optInt("failed", 0) > 0) msg = "إشعار الرسالة: فشل لـ" + j.optInt("failed", 0) + " جهاز — " + j.optString("err", "");
+        if (msg != null) toast(msg);
     }
 
     /** من مستقبل زر «رد» (يعمل أصلاً على خيط خلفي). */

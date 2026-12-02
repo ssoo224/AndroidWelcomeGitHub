@@ -2,7 +2,7 @@ const { admin, db, readBody, normEmail, DEV_EMAILS, tokensOf, sendPush } = requi
 
 const MAX_AGE_MS = 10 * 60 * 1000;
 
-// يستدعيه تطبيق المرسل بعد تأكيد إرسال رسالته (أو الإذاعة)، فيدفع السيرفر إشعاراً للمستلمين.
+// يستدعيه تطبيق المرسل بعد إرسال رسالته (أو الإذاعة)، فيدفع السيرفر إشعاراً للمستلمين.
 // كل المحتوى يُقرأ من Firestore (لا يُصدَّق ما يرسله التطبيق عدا هوية الطالب).
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'غير مسموح' });
@@ -75,16 +75,20 @@ module.exports = async (req, res) => {
     if (!text) text = 'رسالة جديدة';
     if (text.length > 300) text = text.slice(0, 300) + '…';
 
-    let sent = 0;
+    let devices = 0, ok = 0, failed = 0, blockedBy = 0, err = '';
     for (const r of parts.filter((p) => p !== uid)) {
       const blocked = await db.collection('users').doc(r).collection('blocks').doc(uid).get();
-      if (blocked.exists) continue;   // المستلم حاظر المرسل
+      if (blocked.exists) { blockedBy++; continue; }   // المستلم حاظر المرسل
       const toks = await tokensOf([r]);
+      devices += toks.length;
       if (!toks.length) continue;
-      await sendPush(toks, { type: 'msg', chatId, from: uid, to: r, text, ts: String(la) });
-      sent += toks.length;
+      const rs = await sendPush(toks, { type: 'msg', chatId, from: uid, to: r, text, ts: String(la) });
+      ok += rs.ok;
+      failed += rs.fail;
+      if (!err && rs.err) err = rs.err;
     }
-    return res.status(200).json({ ok: true, sent });
+    console.log('chat', chatId, { devices, ok, failed, blockedBy, err });
+    return res.status(200).json({ ok: true, devices, sent: ok, failed, blocked: blockedBy, err });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'حدث خطأ', detail: String((e && e.message) || e).slice(0, 160) });

@@ -352,7 +352,7 @@ public class CallActivity extends Activity {
         if (http == 429) return j.optString("error", "انتظر قليلاً");
         String detail = j.optString("detail", "");
         if (http == 500 && detail.contains("AGORA")) return "خدمة المكالمات غير مفعّلة بعد على السيرفر";
-        return j.optString("error", "حدث خطأ، حاول مرة أخرى");
+        return j.optString("error", "حدث خطأ، حاول مرة أخرى") + " (" + http + ")";
     }
 
     private void registerRemoteEnd() {
