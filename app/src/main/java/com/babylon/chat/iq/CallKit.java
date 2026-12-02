@@ -56,7 +56,7 @@ final class CallKit {
                 ch.setDescription("رنّة المكالمات الصوتية الواردة");
                 ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIC).build());
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
                 ch.enableVibration(true);
                 ch.setVibrationPattern(new long[]{0, 800, 600, 800, 600, 800});
                 ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);

@@ -394,7 +394,7 @@ public class CallActivity extends Activity {
             if (ringtone != null) {
                 ringtone.setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIC).build());
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
                 if (Build.VERSION.SDK_INT >= 28) ringtone.setLooping(true);
                 ringtone.play();
             }
