@@ -10140,6 +10140,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 return row;
             }
 
+            /** زر الاتصال بالسماعة في رأس المحادثة: مكالمة صوتية مع الطرف الآخر. */
+            void startVoiceCall() {
+                if (otherUid == null || otherUid.isEmpty()) return;
+                if (myBlocks.contains(otherUid)) { toast("ألغِ حظر هذا المستخدم أولاً"); return; }
+                CallActivity.startOutgoing(act, otherUid, otherName == null ? "" : otherName);
+            }
+
             /**
              * قائمة ⋮ (babylon-chat-more-menu-pro): بطاقة بانحناء 22 وحد رمادي ناعم، تنبثق من زر الثلاث نقاط نفسه
              * (تلتصق بحافته من جهته وتتمدد من نقطة منتصفه)، وعناصرها تدخل متتابعة.
@@ -11471,6 +11478,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 else if (id.equals("ntfSoundOffBtn")) { sp.edit().putBoolean("notifSound", false).apply(); setOnOff("ntfSound", false); }
                 else if (id.equals("chatBack")) closeChat();
                 else if (id.equals("chatUserInfo")) { hideKb(); if (!wide) vis("chatView", false); openOther(curChat, otherUser, otherUid); profileFromChat = true; }
+                else if (id.equals("chatCall")) startVoiceCall();
                 else if (id.equals("chatMore")) chatMenu();
                 else if (id.equals("csX")) closeChatSearch();
                 else if (id.equals("csClear")) {
@@ -11562,7 +11570,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         "itemChangeEmail", "itemBlocked", "segLastSeen_show", "segLastSeen_hide",
                         "segAvatar_show", "segAvatar_hide", "itemClearCache", "itemWipe", "itemAbout",
                         "itemSessions", "sessBack", "itemDev", "devBack", "pushOnBtn", "pushOffBtn", "soundOnBtn", "soundOffBtn", "ntfSoundOnBtn", "ntfSoundOffBtn", "notifSysRow", "notifHideRow", "chatBack", "chatUserInfo",
-                        "chatMore", "csX", "csClear", "csUp", "csDown", "replyCancel", "btnSend", "btnMic", "btnAttach", "recSend", "recCancel", "recStop", "recPlay"};
+                        "chatCall", "chatMore", "csX", "csClear", "csUp", "csDown", "replyCancel", "btnSend", "btnMic", "btnAttach", "recSend", "recCancel", "recStop", "recPlay"};
                 for (String id : ids) {
                     View x = v(id);
                     if (x != null) x.setOnClickListener(L);

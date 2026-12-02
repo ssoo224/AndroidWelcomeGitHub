@@ -11,8 +11,8 @@ android {
         applicationId "com.babylon.chat.iq"
         minSdk 21
         targetSdk 34
-        versionCode 9
-        versionName "1.4"
+        versionCode 10
+        versionName "1.5"
     }
 
     signingConfigs {
@@ -55,5 +55,6 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-firestore'
     implementation 'com.google.firebase:firebase-messaging'
+    implementation 'io.agora.rtc:voice-sdk:4.6.3'   // مكالمات صوتية
     // ✅ تم حذف: firebase-database (لم يعد مستخدماً)
 }

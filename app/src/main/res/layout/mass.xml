@@ -552,6 +552,17 @@
 					</LinearLayout>
 				</LinearLayout>
 				<TextView
+					android:id="@+id/chatCall"
+					android:layout_width="38dp"
+					android:layout_height="38dp"
+					android:gravity="center"
+					android:text=""
+					android:drawableStart="@drawable/ic_call_22"
+					android:contentDescription="مكالمة صوتية"
+					android:textSize="22sp"
+					android:elevation="0dp"
+					android:tag="rbtn t" />
+				<TextView
 					android:id="@+id/chatMore"
 					android:layout_width="38dp"
 					android:layout_height="38dp"

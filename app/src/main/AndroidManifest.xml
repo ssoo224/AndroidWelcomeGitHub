@@ -22,6 +22,11 @@
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
 	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+	<uses-permission android:name="android.permission.VIBRATE" />
+	<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 	<uses-permission
 		android:name="android.permission.WRITE_EXTERNAL_STORAGE"
 		android:maxSdkVersion="28" />
@@ -96,6 +101,26 @@
 			android:name=".GroupInfoActivity"
 			android:windowSoftInputMode="adjustResize"
 			android:theme="@style/NoActionBar" />
+
+		<!-- المكالمات الصوتية -->
+		<activity
+			android:name=".CallActivity"
+			android:exported="false"
+			android:launchMode="singleTask"
+			android:screenOrientation="portrait"
+			android:showWhenLocked="true"
+			android:turnScreenOn="true"
+			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density|fontScale|layoutDirection|locale"
+			android:theme="@style/NoActionBar" />
+
+		<service
+			android:name=".CallService"
+			android:exported="false"
+			android:foregroundServiceType="microphone" />
+
+		<receiver
+			android:name=".CallActionReceiver"
+			android:exported="false" />
 
 		<!-- إشعارات الرسائل عبر FCM -->
 		<service

@@ -42,6 +42,8 @@ public class PushService extends FirebaseMessagingService {
             Notifier.ensureChannel(this);
             if ("bc".equals(d.get("type"))) showBroadcast(d);
             else if ("msg".equals(d.get("type"))) showMessage(me.getUid(), d);
+            else if ("call".equals(d.get("type"))) handleCall(d);
+            else if ("call_end".equals(d.get("type"))) handleCallEnd(d);
         } catch (Throwable ignored) { }
     }
 
@@ -94,6 +96,40 @@ public class PushService extends FirebaseMessagingService {
         if (name.isEmpty()) name = "Babylon Chat";
 
         MsgNotifier.show(this, chatId, from, name, photo, text, ts);
+    }
+
+    /** مكالمة واردة: الواجهة مباشرة إن كان التطبيق أمامياً، وإلا إشعار بشاشة كاملة مع «رد/رفض». */
+    private void handleCall(Map<String, String> d) {
+        final String callId = d.get("callId"), from = d.get("from");
+        if (callId == null || from == null || from.isEmpty()) return;
+        long ts = 0;
+        try { ts = Long.parseLong(d.get("ts")); } catch (Throwable ignored) { }
+        if (ts > 0 && System.currentTimeMillis() - ts > 50000L) return;   // رنّة وصلت متأخرة
+        if (CallActivity.isBusy()) {   // أنا بمكالمة: نرفض تلقائياً
+            new Thread(new Runnable() {
+                @Override public void run() { CallKit.apiBlocking("decline", callId, ""); }
+            }).start();
+            return;
+        }
+        String name = d.get("name") == null ? "" : d.get("name");
+        if (Notifier.isForeground()) {
+            try { startActivity(CallKit.incomingIntent(this, callId, from, name, false)); return; } catch (Throwable ignored) { }
+        }
+        CallKit.showIncoming(this, callId, from, name);
+    }
+
+    /** انتهاء مكالمة من الطرف الآخر: نغلق الواجهة، ونُظهر «مكالمة فائتة» إن لم يُرَد عليها. */
+    private void handleCallEnd(Map<String, String> d) {
+        String callId = d.get("callId"), reason = d.get("reason"), from = d.get("from");
+        if (callId == null) return;
+        try {
+            sendBroadcast(new Intent(CallKit.ACT_REMOTE_END).setPackage(getPackageName())
+                    .putExtra("callId", callId).putExtra("reason", reason == null ? "" : reason));
+        } catch (Throwable ignored) { }
+        if ("cancelled".equals(reason) || "missed".equals(reason)) {
+            CallKit.cancelIncoming(this);
+            if (from != null && !from.isEmpty()) CallKit.showMissed(this, from, d.get("name"));
+        }
     }
 
     private void showBroadcast(Map<String, String> d) {
