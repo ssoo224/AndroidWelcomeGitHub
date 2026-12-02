@@ -82,7 +82,7 @@ module.exports = async (req, res) => {
       const toks = await tokensOf([r]);
       devices += toks.length;
       if (!toks.length) continue;
-      const rs = await sendPush(toks, { type: 'msg', chatId, from: uid, to: r, text, ts: String(la) });
+      const rs = await sendPush(toks, { type: 'msg', chatId, fromUid: uid, to: r, text, ts: String(la) });
       ok += rs.ok;
       failed += rs.fail;
       if (!err && rs.err) err = rs.err;

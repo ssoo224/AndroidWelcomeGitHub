@@ -83,6 +83,7 @@ public class CallActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Ringtone ringtone;
     private Vibrator vib;
+    private android.media.ToneGenerator ringback;   // نغمة «يرن...» عند المتصل
     private Runnable afterPerm;
     private BroadcastReceiver remoteEndRx;
 
@@ -243,6 +244,7 @@ public class CallActivity extends Activity {
                 callId = j.optString("callId", "");
                 setStatus("يرن...", false);
                 joinAgora(j);
+                startRingback();
                 h.postDelayed(ringTimeout, CallKit.RING_MS);
             }
         });
@@ -409,7 +411,20 @@ public class CallActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
+    private void startRingback() {
+        try {
+            if (ringback == null) ringback = new android.media.ToneGenerator(AudioManager.STREAM_VOICE_CALL, 70);
+            ringback.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE);
+        } catch (Throwable ignored) { }
+    }
+
+    private void stopRingback() {
+        try { if (ringback != null) { ringback.stopTone(); ringback.release(); } } catch (Throwable ignored) { }
+        ringback = null;
+    }
+
     private void stopRinging() {
+        stopRingback();
         try { if (ringtone != null) ringtone.stop(); } catch (Throwable ignored) { }
         ringtone = null;
         try { if (vib != null) vib.cancel(); } catch (Throwable ignored) { }

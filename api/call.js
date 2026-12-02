@@ -69,7 +69,11 @@ module.exports = async (req, res) => {
       });
       if (!blocked) {
         const name = await nameOf(uid);
-        await sendPush(toks, { type: 'call', callId, from: uid, to, name, ts: String(now) });
+        const rs = await sendPush(toks, { type: 'call', callId, fromUid: uid, to, name, ts: String(now) });
+        if (rs.ok === 0) {   // لم يصل الإشعار لأي جهاز: لا نخلي المتصل ينتظر رنّة لن تصل
+          await db.collection('calls').doc(callId).update({ status: 'failed' });
+          return res.status(200).json({ ok: true, unavailable: true, err: rs.err });
+        }
       }
       // إن كان حاظراً: يرنّ عند المتصل بلا إشعار ثم يُغلق بـ«لم يُجب» (لا نكشف الحظر)
       return res.status(200).json(Object.assign({ ok: true, callId }, creds(callId, 1)));
@@ -107,7 +111,7 @@ module.exports = async (req, res) => {
         const missed = String(b.reason || '') === 'timeout';
         await ref.update({ status: missed ? 'missed' : 'cancelled', endedAt: now });
         const name = await nameOf(uid);
-        await pushTo(c.to, { type: 'call_end', callId, to: c.to, from: uid, name, reason: missed ? 'missed' : 'cancelled', ts: String(now) });
+        await pushTo(c.to, { type: 'call_end', callId, to: c.to, fromUid: uid, name, reason: missed ? 'missed' : 'cancelled', ts: String(now) });
       }
       return res.status(200).json({ ok: true });
     }

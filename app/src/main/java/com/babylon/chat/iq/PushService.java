@@ -48,7 +48,7 @@ public class PushService extends FirebaseMessagingService {
     }
 
     private void showMessage(String myUid, Map<String, String> d) throws Exception {
-        final String chatId = d.get("chatId"), from = d.get("from");
+        final String chatId = d.get("chatId"), from = d.get("fromUid");
         if (chatId == null || from == null || from.isEmpty()) return;
         long ts = 0;
         try { ts = Long.parseLong(d.get("ts")); } catch (Throwable ignored) { }
@@ -100,7 +100,7 @@ public class PushService extends FirebaseMessagingService {
 
     /** مكالمة واردة: الواجهة مباشرة إن كان التطبيق أمامياً، وإلا إشعار بشاشة كاملة مع «رد/رفض». */
     private void handleCall(Map<String, String> d) {
-        final String callId = d.get("callId"), from = d.get("from");
+        final String callId = d.get("callId"), from = d.get("fromUid");
         if (callId == null || from == null || from.isEmpty()) return;
         long ts = 0;
         try { ts = Long.parseLong(d.get("ts")); } catch (Throwable ignored) { }
@@ -120,7 +120,7 @@ public class PushService extends FirebaseMessagingService {
 
     /** انتهاء مكالمة من الطرف الآخر: نغلق الواجهة، ونُظهر «مكالمة فائتة» إن لم يُرَد عليها. */
     private void handleCallEnd(Map<String, String> d) {
-        String callId = d.get("callId"), reason = d.get("reason"), from = d.get("from");
+        String callId = d.get("callId"), reason = d.get("reason"), from = d.get("fromUid");
         if (callId == null) return;
         try {
             sendBroadcast(new Intent(CallKit.ACT_REMOTE_END).setPackage(getPackageName())
