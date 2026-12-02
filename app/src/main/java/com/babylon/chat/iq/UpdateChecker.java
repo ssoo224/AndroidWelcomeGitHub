@@ -47,17 +47,26 @@ final class UpdateChecker {
     private static int dismissedCode = -1;     // «لاحقاً» لهذا الإصدار حتى يُغلق التطبيق
     private static Dialog shown;
 
+    /** كل تحديث إلزامي افتراضياً (التطبيق لا يُستخدم قبل التحديث). ضع "optional": true في update.json لإصدار اختياري. */
+    private static final boolean ALWAYS_FORCE = true;
+    private static volatile Info pending;          // آخر تحديث وُجد ولم يُثبَّت بعد
+    private static volatile boolean pendingForce;
+
     private static final class Info {
         int code, minCode;
         String name = "", notes = "", apk = "", sha256 = "";
         long size;
-        boolean force;
+        boolean force, optional;
     }
 
     // ------------------------------------------------------------------ الفحص
     static void check(final Activity act) {
         if (act == null || act.isFinishing()) return;
         if (shown != null && shown.isShowing()) return;
+        if (pending != null && pendingForce) {   // تحديث إلزامي لم يُثبَّت: نعرضه فوراً بلا انتظار ولا فحص جديد
+            show(act, pending, true);
+            return;
+        }
         long now = System.currentTimeMillis();
         if (now - lastCheck < RECHECK_MS) return;
         lastCheck = now;
@@ -69,8 +78,10 @@ final class UpdateChecker {
                     final Info i = fetch();
                     if (i == null) return;
                     final int mine = installedCode(act);
-                    if (i.code <= mine) return;
-                    final boolean force = i.force || mine < i.minCode;
+                    if (i.code <= mine) { pending = null; return; }
+                    final boolean force = i.force || mine < i.minCode || (ALWAYS_FORCE && !i.optional);
+                    pending = i;
+                    pendingForce = force;
                     if (!force && i.code == dismissedCode) return;
                     act.runOnUiThread(new Runnable() {
                         @Override public void run() {
@@ -98,6 +109,7 @@ final class UpdateChecker {
         i.size = j.optLong("size", 0L);
         i.minCode = j.optInt("minVersionCode", 0);
         i.force = j.optBoolean("force", false);
+        i.optional = j.optBoolean("optional", false);
         return (i.code > 0 && i.apk.startsWith("https://")) ? i : null;
     }
 
@@ -227,6 +239,12 @@ final class UpdateChecker {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = dp(act, 6);
         card.addView(subTv, sp);
+        if (force) {
+            TextView fn = text(act, "لازم تحدّث حتى تكمل استخدام التطبيق", 12.5f, red, true);
+            LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+            fp.topMargin = dp(act, 8);
+            card.addView(fn, fp);
+        }
 
         // ما الجديد
         if (!info.notes.isEmpty()) {
@@ -458,7 +476,7 @@ final class UpdateChecker {
             w.setBackgroundDrawable(new ColorDrawable(0));
             int sw = act.getResources().getDisplayMetrics().widthPixels;
             w.setLayout(Math.min(sw - dp(act, 48), dp(act, 340)), ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setDimAmount(0.6f);
+            w.setDimAmount(force ? 0.92f : 0.6f);
         }
         shown = dlg;
         dlg.show();
