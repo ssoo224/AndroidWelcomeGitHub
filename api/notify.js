@@ -31,11 +31,12 @@ module.exports = async (req, res) => {
       }
       const text = String(bd.get('text') || '').trim().slice(0, 1200);
       if (!text) return res.status(200).json({ ok: true });
+      // لكل الأجهزة المسجّلة (ومنها أجهزتك أنت حتى تتأكد أنها وصلت)
       const all = (await db.collection('pushTokens').get()).docs
-        .map((d) => ({ id: d.id, token: d.get('token'), uid: d.get('uid') }))
-        .filter((t) => t.uid !== uid);
-      await sendPush(all, { type: 'bc', text, ts: String(ts) });
-      return res.status(200).json({ ok: true, sent: all.length });
+        .map((d) => ({ id: d.id, token: d.get('token'), uid: d.get('uid') }));
+      const r = all.length ? await sendPush(all, { type: 'bc', text, ts: String(ts) }) : { ok: 0, fail: 0, err: '' };
+      console.log('broadcast', id, { devices: all.length, ok: r.ok, fail: r.fail, err: r.err });
+      return res.status(200).json({ ok: true, devices: all.length, sent: r.ok, failed: r.fail, err: r.err });
     }
 
     // ---------- رسالة محادثة ----------
@@ -86,6 +87,6 @@ module.exports = async (req, res) => {
     return res.status(200).json({ ok: true, sent });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ error: 'حدث خطأ' });
+    return res.status(500).json({ error: 'حدث خطأ', detail: String((e && e.message) || e).slice(0, 160) });
   }
 };

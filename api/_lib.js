@@ -97,9 +97,10 @@ async function tokensOf(uids) {
   return out;
 }
 
-// إرسال رسالة بيانات (data-only) بأولوية عالية، وتنظيف التوكنات الميتة
+// إرسال رسالة بيانات (data-only) بأولوية عالية، وتنظيف التوكنات الميتة. يعيد { ok, fail, err }
 async function sendPush(tokenDocs, data) {
   const stale = [];
+  let ok = 0, fail = 0, err = '';
   for (let i = 0; i < tokenDocs.length; i += 500) {
     const part = tokenDocs.slice(i, i + 500);
     const r = await admin.messaging().sendEachForMulticast({
@@ -107,9 +108,13 @@ async function sendPush(tokenDocs, data) {
       data,
       android: { priority: 'high', ttl: 60 * 60 * 1000 },
     });
+    ok += r.successCount;
+    fail += r.failureCount;
     r.responses.forEach((x, k) => {
+      if (x.success) return;
       const c = x.error && x.error.code;
-      if (!x.success && (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token')) {
+      if (!err) err = String(c || '') + ' ' + String((x.error && x.error.message) || '').slice(0, 120);
+      if (c === 'messaging/registration-token-not-registered' || c === 'messaging/invalid-registration-token') {
         stale.push(part[k].id);
       }
     });
@@ -119,6 +124,7 @@ async function sendPush(tokenDocs, data) {
     stale.forEach((id) => wb.delete(db.collection('pushTokens').doc(id)));
     await wb.commit();
   }
+  return { ok, fail, err: err.trim() };
 }
 
 module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush };

@@ -2,6 +2,9 @@ package com.babylon.chat.iq;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
 
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseAuth;
@@ -28,28 +31,43 @@ final class PushClient {
 
     private static SharedPreferences sp(Context c) { return AppSettings.prefs(c.getApplicationContext(), PREFS); }
 
-    /** POST متزامن (من خيط خلفي فقط). يعيد رمز الحالة أو -1. */
-    private static int post(String path, JSONObject body) {
+    private static volatile Context appCtx;
+
+    /** POST متزامن (من خيط خلفي فقط). يعيد {رمز الحالة، JSON الرد}، والرمز -1 عند فشل الاتصال. */
+    private static Object[] postResp(String path, JSONObject body) {
         java.net.HttpURLConnection c = null;
         try {
             c = (java.net.HttpURLConnection) new java.net.URL(EmailCode.API_BASE + path).openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(15000);
-            c.setReadTimeout(20000);
+            c.setReadTimeout(30000);
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             c.getOutputStream().write(body.toString().getBytes("UTF-8"));
-            return c.getResponseCode();
+            int code = c.getResponseCode();
+            java.io.InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            JSONObject j = new JSONObject();
+            if (is != null) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[2048];
+                int n;
+                while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                try { j = new JSONObject(bo.toString("UTF-8")); } catch (Exception ignored) { }
+            }
+            return new Object[]{code, j};
         } catch (Exception e) {
-            return -1;
+            return new Object[]{-1, new JSONObject()};
         } finally {
             if (c != null) c.disconnect();
         }
     }
 
+    private static int post(String path, JSONObject body) { return (Integer) postResp(path, body)[0]; }
+
     // ------------------------------------------------------------------ التوكن
     /** يربط توكن هذا الجهاز بالحساب الحالي (يُستدعى بعد الدخول وعند تجديد التوكن). */
     static void register(final Context c) {
+        appCtx = c.getApplicationContext();
         final FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null) return;
         FirebaseMessaging.getInstance().getToken().addOnSuccessListener(token -> {
@@ -84,6 +102,7 @@ final class PushClient {
     // ------------------------------------------------------------------ إخبار السيرفر بالإرسال
     /** من مستمع المحادثات: كل رسالة لي تأكّد السيرفر منها ولم نُخبر عنها بعد → ping. */
     static void onChats(Context c, QuerySnapshot qs, String myUid) {
+        appCtx = c.getApplicationContext();
         SharedPreferences s = sp(c);
         long base = s.getLong("baseline", 0L);
         if (base == 0L) { base = System.currentTimeMillis(); s.edit().putLong("baseline", base).apply(); }   // لا نُخبر عن رسائل قديمة
@@ -119,11 +138,31 @@ final class PushClient {
         } catch (Throwable ignored) { }
     }
 
-    /** بعد حفظ إذاعة المطوّر. */
-    static void pingBroadcast(String id) {
+    /** بعد حفظ إذاعة المطوّر: يطلب من السيرفر دفعها، ويُظهر للمطوّر نتيجة الإرسال (كم جهاز وصل). */
+    static void pingBroadcast(final String id) {
         final FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null || id == null) return;
-        u.getIdToken(false).addOnSuccessListener(r ->
-                new Thread(() -> post("/api/notify", EmailCode.jo("idToken", r.getToken(), "type", "bc", "id", id))).start());
+        u.getIdToken(false).addOnSuccessListener(r -> new Thread(() -> {
+            Object[] res = postResp("/api/notify", EmailCode.jo("idToken", r.getToken(), "type", "bc", "id", id));
+            toast(summary((Integer) res[0], (JSONObject) res[1]));
+        }).start());
+    }
+
+    private static String summary(int code, JSONObject j) {
+        if (code == -1) return "الإذاعة انحفظت لكن تعذّر الاتصال بسيرفر الإشعارات";
+        if (code != 200) return "سيرفر الإشعارات رفض الطلب (" + code + "): " + j.optString("error", "") + " " + j.optString("detail", "");
+        String sk = j.optString("skipped", "");
+        if (!sk.isEmpty()) return "لم تُرسل الإشعارات: " + sk;
+        int dev = j.optInt("devices", 0), ok = j.optInt("sent", 0), fail = j.optInt("failed", 0);
+        if (dev == 0) return "لا توجد أجهزة مسجّلة للإشعارات بعد (لازم تفتح النسخة الجديدة وتسجّل دخول)";
+        String m = "الإشعار وصل إلى " + ok + " من " + dev + " جهاز";
+        if (fail > 0) m += " — الخطأ: " + j.optString("err", "");
+        return m;
+    }
+
+    private static void toast(final String msg) {
+        final Context c = appCtx;
+        if (c == null) return;
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, msg, Toast.LENGTH_LONG).show());
     }
 }
