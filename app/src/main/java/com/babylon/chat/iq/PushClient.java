@@ -90,21 +90,23 @@ final class PushClient {
         for (DocumentChange ch : qs.getDocumentChanges()) {
             if (ch.getType() == DocumentChange.Type.REMOVED) continue;
             DocumentSnapshot d = ch.getDocument();
-            if (d.getMetadata().hasPendingWrites()) continue;   // لم يؤكدها السيرفر بعد (ستأتي لقطة أخرى)
             Long la = d.getLong("lastMessageAt");
             if (la == null || !myUid.equals(d.getString("lastSender"))) continue;
             if ("group".equals(d.getString("type"))) continue;
             if (la <= Math.max(base, s.getLong("p_" + d.getId(), 0L))) continue;
             s.edit().putLong("p_" + d.getId(), la).apply();
-            ping(d.getId());
+            ping(c, d.getId(), la);
         }
     }
 
-    private static void ping(final String chatId) {
+    /** ts = وقت رسالتي: السيرفر ينتظر (حتى ~6 ثوانٍ) حتى تصل الرسالة لـFirestore قبل أن يدفع الإشعار. */
+    private static void ping(final Context c, final String chatId, final long ts) {
         final FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
         if (u == null) return;
-        u.getIdToken(false).addOnSuccessListener(r ->
-                new Thread(() -> post("/api/notify", EmailCode.jo("idToken", r.getToken(), "chatId", chatId))).start());
+        u.getIdToken(false).addOnSuccessListener(r -> new Thread(() -> {
+            int code = post("/api/notify", EmailCode.jo("idToken", r.getToken(), "chatId", chatId, "ts", String.valueOf(ts)));
+            if (code != 200) sp(c).edit().remove("p_" + chatId).apply();   // فشل (إنترنت/سيرفر): نسمح بمحاولة لاحقة
+        }).start());
     }
 
     /** من مستقبل زر «رد» (يعمل أصلاً على خيط خلفي). */

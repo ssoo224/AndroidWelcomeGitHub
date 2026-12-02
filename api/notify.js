@@ -41,10 +41,19 @@ module.exports = async (req, res) => {
     // ---------- رسالة محادثة ----------
     const chatId = String(b.chatId || '');
     if (!chatId) return res.status(400).json({ error: 'طلب غير صالح' });
-    const cd = await db.collection('chats').doc(chatId).get();
-    if (!cd.exists) return res.status(404).json({ error: 'غير موجودة' });
+    const chatRef = db.collection('chats').doc(chatId);
+    // التطبيق يُخبرنا لحظة الإرسال (قبل أن تُؤكَّد الكتابة أحياناً): ننتظر حتى تظهر رسالته في Firestore
+    const wantTs = Number(b.ts || 0);
+    const tries = wantTs ? 8 : 1;
+    let cd = null;
+    for (let i = 0; i < tries; i++) {
+      cd = await chatRef.get();
+      if (!cd.exists) return res.status(404).json({ error: 'غير موجودة' });
+      if (!(cd.get('participants') || []).includes(uid)) return res.status(403).json({ error: 'غير مسموح' });
+      if (cd.get('lastSender') === uid && Number(cd.get('lastMessageAt') || 0) >= wantTs) break;
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 800));
+    }
     const parts = cd.get('participants') || [];
-    if (!parts.includes(uid)) return res.status(403).json({ error: 'غير مسموح' });
     if (cd.get('type') === 'group') return res.status(200).json({ ok: true, skipped: 'group' });
     if (cd.get('lastSender') !== uid) return res.status(200).json({ ok: true, skipped: 'notlast' });
 
