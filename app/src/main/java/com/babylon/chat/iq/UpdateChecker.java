@@ -47,8 +47,8 @@ final class UpdateChecker {
     private static int dismissedCode = -1;     // «لاحقاً» لهذا الإصدار حتى يُغلق التطبيق
     private static Dialog shown;
 
-    /** كل تحديث إلزامي افتراضياً (التطبيق لا يُستخدم قبل التحديث). ضع "optional": true في update.json لإصدار اختياري. */
-    private static final boolean ALWAYS_FORCE = true;
+    /** false = التحديث اختياري مع زر «لاحقاً». يصير إلزامياً فقط إذا "force": true أو رقم الإصدار أقل من "minVersionCode" في update.json. */
+    private static final boolean ALWAYS_FORCE = false;
     private static volatile Info pending;          // آخر تحديث وُجد ولم يُثبَّت بعد
     private static volatile boolean pendingForce;
 
@@ -232,10 +232,7 @@ final class UpdateChecker {
         tp.topMargin = dp(act, 14);
         card.addView(text(act, force ? "تحديث إلزامي متوفر" : "يتوفر تحديث جديد", 18, cText, true), tp);
 
-        String cur = installedName(act);
-        String sub = "الإصدار " + (info.name.isEmpty() ? String.valueOf(info.code) : info.name)
-                + (cur.isEmpty() ? "" : "  •  أنت على " + cur);
-        TextView subTv = text(act, sub, 13.5f, cMuted, false);
+        TextView subTv = text(act, "تحسينات وإصلاحات", 13.5f, cMuted, false);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
         sp.topMargin = dp(act, 6);
         card.addView(subTv, sp);
@@ -244,29 +241,6 @@ final class UpdateChecker {
             LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
             fp.topMargin = dp(act, 8);
             card.addView(fn, fp);
-        }
-
-        // ما الجديد
-        if (!info.notes.isEmpty()) {
-            TextView head = text(act, "ما الجديد", 13, goldText, true);
-            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-            hp.topMargin = dp(act, 16);
-            card.addView(head, hp);
-
-            TextView nt = new TextView(act);
-            nt.setText(info.notes);
-            nt.setTextSize(14);
-            nt.setTextColor(cText);
-            nt.setLineSpacing(0, 1.3f);
-            nt.setGravity(Gravity.START);
-            nt.setPadding(dp(act, 14), dp(act, 12), dp(act, 14), dp(act, 12));
-            ScrollView sv = new ScrollView(act);
-            sv.setBackground(shape(act, cField, 16, cBorder, 1.2f));
-            sv.addView(nt);
-            boolean longText = info.notes.length() > 240 || info.notes.split("\n").length > 6;
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, longText ? dp(act, 150) : -2);
-            np.topMargin = dp(act, 6);
-            card.addView(sv, np);
         }
 
         // شريط التقدّم (مخفي حتى يبدأ التنزيل)
