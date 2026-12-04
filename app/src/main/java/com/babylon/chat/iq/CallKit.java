@@ -12,6 +12,7 @@ import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 
@@ -181,6 +182,12 @@ final class CallKit {
             Bitmap av = null;
             try { av = Notifier.avatar(photo, nm.isEmpty() ? "?" : nm, 160); } catch (Throwable ignored) { }
 
+            // تخطيط مخصّص: الصورة يميناً (التطبيق LTR إجباري فقوالب النظام تضعها يساراً)
+            RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.notif_chat);
+            rv.setTextViewText(R.id.notif_title, nm.isEmpty() ? "Babylon Chat" : nm);
+            rv.setTextViewText(R.id.notif_text, "مكالمة صوتية واردة...");
+            if (av != null) rv.setImageViewBitmap(R.id.notif_avatar, av);
+
             PendingIntent full = PendingIntent.getActivity(c, 11, incomingIntent(c, callId, fromUid, nm, false), piFlags());
             PendingIntent answer = PendingIntent.getActivity(c, 12, incomingIntent(c, callId, fromUid, nm, true), piFlags());
             PendingIntent decline = PendingIntent.getBroadcast(c, 13,
@@ -190,6 +197,9 @@ final class CallKit {
                     .setSmallIcon(R.drawable.ic_stat_message)
                     .setContentTitle(nm.isEmpty() ? "Babylon Chat" : nm)
                     .setContentText("مكالمة صوتية واردة...")
+                    .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomContentView(rv)
+                    .setCustomBigContentView(rv)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -205,7 +215,6 @@ final class CallKit {
                 b.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
                 b.setVibrate(new long[]{0, 800, 600, 800, 600, 800});
             }
-            if (av != null) b.setLargeIcon(av);
             Notification n = b.build();
             n.flags |= Notification.FLAG_INSISTENT;   // يكرّر الرنّة حتى الرد أو انتهاء المهلة
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(ID_INCOMING, n);

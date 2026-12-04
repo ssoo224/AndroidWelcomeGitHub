@@ -27,6 +27,27 @@ async function pushTo(uid, data) {
   return toks.length;
 }
 
+// سجل المكالمة كرسالة داخل المحادثة (نوع call) ليراها الطرفان: مرفوضة / فائتة / تم الرد عليها.
+// لا نلمس مستند المحادثة (آخر رسالة) كي لا يتولّد إشعار رسالة مكرر.
+async function logCall(c, callId, status, durationSec) {
+  try {
+    const chatId = [c.from, c.to].sort().join('_');
+    const labels = { answered: 'مكالمة صوتية', declined: 'مكالمة مرفوضة', cancelled: 'مكالمة ملغاة', missed: 'مكالمة فائتة' };
+    await db.collection('chats').doc(chatId).collection('messages').doc('call_' + callId).set({
+      type: 'call',
+      callStatus: status,
+      duration: durationSec || 0,
+      callId,
+      sender: c.from,
+      text: '📞 ' + (labels[status] || 'مكالمة'),
+      timestamp: Date.now(),
+      read: status === 'answered' || status === 'declined',   // الفائتة تبقى غير مقروءة حتى يفتح المحادثة
+    });
+  } catch (e) {
+    console.error('logCall', e);
+  }
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return fail(res, 405, 'غير مسموح');
   try {
@@ -101,6 +122,7 @@ module.exports = async (req, res) => {
       if (c.status === 'ringing') {
         await ref.update({ status: 'declined', endedAt: now });
         await pushTo(c.from, { type: 'call_end', callId, to: c.from, reason: 'declined', ts: String(now) });
+        await logCall(c, callId, 'declined', 0);
       }
       return res.status(200).json({ ok: true });
     }
@@ -110,6 +132,7 @@ module.exports = async (req, res) => {
       if (c.status === 'ringing') {
         const missed = String(b.reason || '') === 'timeout';
         await ref.update({ status: missed ? 'missed' : 'cancelled', endedAt: now });
+        await logCall(c, callId, missed ? 'missed' : 'cancelled', 0);
         const name = await nameOf(uid);
         await pushTo(c.to, { type: 'call_end', callId, to: c.to, fromUid: uid, name, reason: missed ? 'missed' : 'cancelled', ts: String(now) });
       }
@@ -119,6 +142,8 @@ module.exports = async (req, res) => {
     if (action === 'end') {
       if (c.status === 'active' || c.status === 'ringing') {
         await ref.update({ status: 'ended', endedAt: now });
+        const dur = c.status === 'active' && c.answeredAt ? Math.round((now - c.answeredAt) / 1000) : 0;
+        await logCall(c, callId, c.status === 'active' ? 'answered' : 'cancelled', dur);
         await pushTo(other, { type: 'call_end', callId, to: other, reason: 'ended', ts: String(now) });
       }
       return res.status(200).json({ ok: true });

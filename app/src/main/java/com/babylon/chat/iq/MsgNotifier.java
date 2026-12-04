@@ -7,20 +7,23 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Build;
+import android.os.Bundle;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
-import androidx.core.app.Person;
 import androidx.core.app.RemoteInput;
-import androidx.core.graphics.drawable.IconCompat;
 
-
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * يبني إشعار الرسالة بشكل تيليجرام (يستدعيه MessageListenerService):
- * صورة المرسل الدائرية + اسمه + نص الرسالة، وتحته زرّا «رد» (إدخال مباشر من الإشعار) و«اعتبارها مقروءة».
- * النقر على الإشعار يفتح المحادثة نفسها.
+ * يبني إشعار الرسالة بشكل تيليجرام: صورة المرسل الدائرية على اليمين + اسمه + نص الرسالة،
+ * وتحته زرّا «رد» (إدخال مباشر من الإشعار) و«اعتبارها مقروءة». النقر يفتح المحادثة نفسها.
+ *
+ * ملاحظة: التطبيق يعمل بواجهة LTR إجبارية (بلا supportsRtl)، فقوالب النظام تضع الصورة يساراً.
+ * لذلك نستخدم تخطيطاً مخصّصاً (notif_chat) يضع الصورة يميناً، داخل DecoratedCustomViewStyle
+ * حتى يرسم النظام الترويسة وأزرار الإجراءات كالمعتاد.
  */
 final class MsgNotifier {
     private MsgNotifier() { }
@@ -31,6 +34,7 @@ final class MsgNotifier {
     static final String ACT_READ = "com.babylon.chat.iq.NOTIF_READ";
     static final String KEY_REPLY = "bb_reply_text";
     static final String X_CHAT = "chatId", X_SENDER = "senderId", X_NAME = "senderName";
+    private static final String X_LINES = "bb_lines", X_AVATAR = "bb_avatar";
     private static final int MAX_LINES = 8;
 
     // ================================================================== بناء الإشعار
@@ -39,22 +43,22 @@ final class MsgNotifier {
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         if (!nm.areNotificationsEnabled()) return;
 
-        final int px = Math.round(c.getResources().getDisplayMetrics().density * 64);
+        final int px = Math.round(c.getResources().getDisplayMetrics().density * 56);
         Bitmap av = Notifier.avatar(photo, name, px);
 
-        Person sender = new Person.Builder().setName(name).setKey(senderId).setIcon(IconCompat.createWithBitmap(av)).build();
-        NotificationCompat.MessagingStyle style = trimmed(existingStyle(c, chatId));
-        style.addMessage(text, ts, sender);
+        ArrayList<String> lines = existingLines(c, chatId);
+        lines.add(text);
+        trim(lines);
 
-        Notification n = base(c, chatId, senderId, name, av, style, ts, false).build();
+        Notification n = build(c, chatId, senderId, name, av, lines, ts, false).build();
         try {
             nm.notify(Notifier.tagFor(chatId), Notifier.idFor(chatId), n);
             nm.notify(Notifier.SUMMARY_ID, summary(c));
         } catch (SecurityException ignored) { }   // إذن POST_NOTIFICATIONS غير ممنوح
     }
 
-    static NotificationCompat.Builder base(Context c, String chatId, String senderId, String name, Bitmap av,
-                                           NotificationCompat.MessagingStyle style, long ts, boolean quiet) {
+    private static NotificationCompat.Builder build(Context c, String chatId, String senderId, String name, Bitmap av,
+                                                    List<String> lines, long ts, boolean quiet) {
         final int rc = Math.abs(chatId.hashCode() % 100000) * 4;
         final int immutable = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
         final int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
@@ -89,12 +93,32 @@ final class MsgNotifier {
                 .setSmallIcon(R.drawable.ic_stat_message).setColor(Notifier.GOLD)
                 .setContentTitle("Babylon Chat").setContentText("رسالة جديدة").build();
 
+        String last = lines.isEmpty() ? "" : lines.get(lines.size() - 1);
+        StringBuilder all = new StringBuilder();
+        for (int i2 = 0; i2 < lines.size(); i2++) { if (i2 > 0) all.append('\n'); all.append(lines.get(i2)); }
+
+        RemoteViews small = new RemoteViews(c.getPackageName(), R.layout.notif_chat);
+        small.setTextViewText(R.id.notif_title, name);
+        small.setTextViewText(R.id.notif_text, last);
+        small.setImageViewBitmap(R.id.notif_avatar, av);
+        RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_chat_big);
+        big.setTextViewText(R.id.notif_title, name);
+        big.setTextViewText(R.id.notif_text, all.toString());
+        big.setImageViewBitmap(R.id.notif_avatar, av);
+
+        Bundle ex = new Bundle();   // نحفظ الأسطر والصورة في الإشعار نفسه لتجميع الرسائل المتتالية لاحقاً
+        ex.putStringArray(X_LINES, lines.toArray(new String[0]));
+        ex.putParcelable(X_AVATAR, av);
+
         return new NotificationCompat.Builder(c, Notifier.channelFor(c))
                 .setSmallIcon(R.drawable.ic_stat_message)
                 .setColor(Notifier.GOLD)
-                .setLargeIcon(av)
-                .setStyle(style)
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(small)
+                .setCustomBigContentView(big)
+                .addExtras(ex)
                 .setContentTitle(name)
+                .setContentText(last)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setSound(Notifier.channelFor(c).equals(Notifier.CHANNEL_ID) ? Notifier.soundUri(c) : null)   // صوت التطبيق الخاص على أندرويد 7 وأقل (الأحدث يتبع القناة)
@@ -132,70 +156,49 @@ final class MsgNotifier {
     }
 
     // ================================================================== أسطر المحادثة
-    /** يعيد أسلوب الرسائل من الإشعار الظاهر لهذه المحادثة (فتتجمّع الرسائل المتتالية في إشعار واحد)، أو جديداً. */
-    static NotificationCompat.MessagingStyle existingStyle(Context c, String chatId) {
+    private static Bundle activeExtras(Context c, String chatId) {
         try {
             if (Build.VERSION.SDK_INT >= 23) {
                 NotificationManager m = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
                 for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) {
-                    if (s.getId() == Notifier.idFor(chatId) && Notifier.tagFor(chatId).equals(s.getTag())) {
-                        NotificationCompat.MessagingStyle st = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(s.getNotification());
-                        if (st != null) return st;
-                    }
+                    if (s.getId() == Notifier.idFor(chatId) && Notifier.tagFor(chatId).equals(s.getTag())) return s.getNotification().extras;
                 }
             }
         } catch (Throwable ignored) { }
-        return new NotificationCompat.MessagingStyle(new Person.Builder().setName("أنا").setKey("me").build());
+        return null;
     }
 
-    /** يُبقي آخر (MAX_LINES-1) رسائل فقط ليتّسع المكان لرسالة جديدة. */
-    private static NotificationCompat.MessagingStyle trimmed(NotificationCompat.MessagingStyle old) {
-        List<NotificationCompat.MessagingStyle.Message> ms = old.getMessages();
-        if (ms.size() < MAX_LINES) return old;
-        NotificationCompat.MessagingStyle fresh = new NotificationCompat.MessagingStyle(old.getUser());
-        for (int i = ms.size() - (MAX_LINES - 1); i < ms.size(); i++) fresh.addMessage(ms.get(i));
-        return fresh;
+    /** أسطر الرسائل السابقة من الإشعار الظاهر لهذه المحادثة (فتتجمّع الرسائل المتتالية في إشعار واحد). */
+    private static ArrayList<String> existingLines(Context c, String chatId) {
+        ArrayList<String> out = new ArrayList<>();
+        Bundle ex = activeExtras(c, chatId);
+        if (ex != null) {
+            String[] a = ex.getStringArray(X_LINES);
+            if (a != null) for (String x : a) out.add(x);
+        }
+        return out;
     }
+
+    /** يُبقي آخر MAX_LINES سطراً فقط. */
+    private static void trim(List<String> l) { while (l.size() > MAX_LINES) l.remove(0); }
 
     /** بعد «رد» من الإشعار: يضيف ردّك في الإشعار نفسه (يوقف دوّارة الانتظار) دون إعادة تنبيه. */
     static void appendOwnReply(Context c, String chatId, String senderId, String name, String text) {
         try {
             if (Build.VERSION.SDK_INT < 23) { Notifier.cancelChat(c, chatId); return; }
-            NotificationManager m = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) {
-                if (s.getId() == Notifier.idFor(chatId) && Notifier.tagFor(chatId).equals(s.getTag())) {
-                    Notification old = s.getNotification();
-                    NotificationCompat.MessagingStyle st = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(old);
-                    if (st == null) break;
-                    st = trimmed(st);
-                    st.addMessage(text, System.currentTimeMillis(), (Person) null);   // null = أنا
-                    Bitmap av = largeIconOf(c, old, name);
-                    Notification n = base(c, chatId, senderId, name, av, st, System.currentTimeMillis(), true).build();
-                    NotificationManagerCompat.from(c).notify(Notifier.tagFor(chatId), Notifier.idFor(chatId), n);
-                    return;
-                }
-            }
+            Bundle ex = activeExtras(c, chatId);
+            if (ex == null) { Notifier.cancelChat(c, chatId); return; }
+            ArrayList<String> lines = existingLines(c, chatId);
+            lines.add("أنت: " + text);
+            trim(lines);
+            Bitmap av = null;
+            android.os.Parcelable p = ex.getParcelable(X_AVATAR);
+            if (p instanceof Bitmap) av = (Bitmap) p;
+            if (av == null) av = Notifier.avatar(null, name, Math.round(c.getResources().getDisplayMetrics().density * 56));
+            Notification n = build(c, chatId, senderId, name, av, lines, System.currentTimeMillis(), true).build();
+            NotificationManagerCompat.from(c).notify(Notifier.tagFor(chatId), Notifier.idFor(chatId), n);
+            return;
         } catch (Throwable ignored) { }
         Notifier.cancelChat(c, chatId);
-    }
-
-    /** صورة المرسل من الإشعار الظاهر (EXTRA_LARGE_ICON)، وإلا دائرة الحرف الأول. */
-    private static Bitmap largeIconOf(Context c, Notification n, String name) {
-        final int px = Math.round(c.getResources().getDisplayMetrics().density * 64);
-        try {
-            android.os.Parcelable p = n.extras == null ? null : n.extras.getParcelable(NotificationCompat.EXTRA_LARGE_ICON);
-            if (p instanceof Bitmap) return (Bitmap) p;
-            if (Build.VERSION.SDK_INT >= 23 && p instanceof android.graphics.drawable.Icon) {
-                android.graphics.drawable.Drawable d = ((android.graphics.drawable.Icon) p).loadDrawable(c);
-                if (d != null) {
-                    Bitmap b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-                    android.graphics.Canvas cv = new android.graphics.Canvas(b);
-                    d.setBounds(0, 0, px, px);
-                    d.draw(cv);
-                    return b;
-                }
-            }
-        } catch (Throwable ignored) { }
-        return Notifier.avatar(null, name, px);
     }
 }

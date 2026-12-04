@@ -449,24 +449,23 @@ public class CallActivity extends Activity {
         statusTv.setTextColor(gold ? cGold : cMuted);
     }
 
-    /** زر دائري بأيقونة (إيموجي) وعنوان تحته. */
+    /** زر دائري بأيقونة SVG مخصّصة (vector drawable) وعنوان تحته. */
     private final class Btn {
         final LinearLayout box;
-        final TextView circle, label;
+        final ImageView circle;
+        final TextView label;
 
-        Btn(String emoji, String text, int fill, float rotate, View.OnClickListener l) {
+        Btn(int icon, String text, int fill, View.OnClickListener l) {
             box = new LinearLayout(CallActivity.this);
             box.setOrientation(LinearLayout.VERTICAL);
             box.setGravity(Gravity.CENTER_HORIZONTAL);
-            circle = new TextView(CallActivity.this);
-            circle.setText(emoji);
-            circle.setTextSize(28);
-            circle.setGravity(Gravity.CENTER);
-            circle.setTextColor(0xFFFFFFFF);
+            circle = new ImageView(CallActivity.this);
+            circle.setImageResource(icon);
+            circle.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            circle.setPadding(dp(19), dp(19), dp(19), dp(19));
             circle.setBackground(oval(fill));
-            circle.setRotation(rotate);
             circle.setOnClickListener(l);
-            box.addView(circle, new LinearLayout.LayoutParams(dp(68), dp(68)));
+            box.addView(circle, new LinearLayout.LayoutParams(dp(70), dp(70)));
             label = new TextView(CallActivity.this);
             label.setText(text);
             label.setTextSize(12.5f);
@@ -552,29 +551,29 @@ public class CallActivity extends Activity {
         controls.setGravity(Gravity.CENTER);
         col.addView(controls, new LinearLayout.LayoutParams(-1, -2));
 
-        bEnd = new Btn("📞", "إنهاء", 0xFFE5484D, 135f, new View.OnClickListener() {
+        bEnd = new Btn(R.drawable.ic_call_end_btn, "إنهاء", 0xFFE5484D, new View.OnClickListener() {
             @Override public void onClick(View v) { endCall("انتهت المكالمة", true); }
         });
-        bDecline = new Btn("📞", "رفض", 0xFFE5484D, 135f, new View.OnClickListener() {
+        bDecline = new Btn(R.drawable.ic_call_end_btn, "رفض", 0xFFE5484D, new View.OnClickListener() {
             @Override public void onClick(View v) { declineCall(); }
         });
-        bAccept = new Btn("📞", "رد", 0xFF2FBF71, 0f, new View.OnClickListener() {
+        bAccept = new Btn(R.drawable.ic_call_accept_btn, "رد", 0xFF2FBF71, new View.OnClickListener() {
             @Override public void onClick(View v) { acceptCall(); }
         });
-        bMute = new Btn("🎙️", "كتم", cGlass, 0f, new View.OnClickListener() {
+        bMute = new Btn(R.drawable.ic_call_mic, "كتم", cGlass, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 muted = !muted;
                 try { if (engine != null) engine.muteLocalAudioStream(muted); } catch (Throwable ignored) { }
-                bMute.circle.setText(muted ? "🔇" : "🎙️");
+                bMute.circle.setImageResource(muted ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic);
                 bMute.circle.setBackground(oval(muted ? 0xFFC8991B : cGlass));
                 bMute.label.setText(muted ? "مكتوم" : "كتم");
             }
         });
-        bSpeaker = new Btn("🔈", "السماعة", cGlass, 0f, new View.OnClickListener() {
+        bSpeaker = new Btn(R.drawable.ic_call_speaker, "السماعة", cGlass, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 speaker = !speaker;
                 try { if (engine != null) engine.setEnableSpeakerphone(speaker); } catch (Throwable ignored) { }
-                bSpeaker.circle.setText(speaker ? "🔊" : "🔈");
+                bSpeaker.circle.setImageResource(speaker ? R.drawable.ic_call_speaker_on : R.drawable.ic_call_speaker);
                 bSpeaker.circle.setBackground(oval(speaker ? 0xFFC8991B : cGlass));
             }
         });

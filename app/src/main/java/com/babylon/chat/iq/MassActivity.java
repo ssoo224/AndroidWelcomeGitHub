@@ -6200,6 +6200,11 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
                                 try {
                                     addDaySep(ts);
+                                    if ("call".equals(type)) {   // سجل مكالمة (مرفوضة/فائتة/تم الرد عليها): سطر في وسط المحادثة
+                                        addCallMsg(mine, gStr(d, "callStatus"), gLong(d, "duration"), timeStr);
+                                        if (batchOn) batchScroll = true; else scrollDown();
+                                        return;
+                                    }
                                     if (type.equals("file") && fileUrl != null) addFileMsg(fileUrl, fileName == null ? "ملف" : fileName, fileSizeL == null ? 0L : fileSizeL, mine, timeStr, state, false);
                                     else if (type.equals("image") && url != null) addMediaMsg(false, url, "", capM == null ? "" : capM, mine, timeStr, state);
                                     else if (type.equals("video") && videoUrlM != null) addMediaMsg(true, videoUrlM, posterM != null ? posterM : (url == null ? "" : url), capM == null ? "" : capM, mine, timeStr, state);
@@ -6307,6 +6312,34 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             String timeLabel(long ts) {
                 String t = new SimpleDateFormat("h:mm a", Locale.getDefault()).format(new Date(ts));
                 return t.startsWith("0") ? t.substring(1) : t;
+            }
+
+            /** سطر مكالمة داخل المحادثة بدل الفقاعة: أيقونة ملوّنة + الحالة + المدة والوقت. */
+            void addCallMsg(boolean mine, String status, Long durSec, String timeStr) {
+                LinearLayout msgArea = (LinearLayout) v("messagesArea");
+                if (msgArea == null) return;
+                String st = status == null ? "" : status;
+                String title;
+                int icon;
+                if ("answered".equals(st)) { title = "مكالمة صوتية"; icon = R.drawable.ic_log_answered; }
+                else if ("declined".equals(st)) { title = mine ? "تم رفض المكالمة" : "رفضت المكالمة"; icon = R.drawable.ic_log_declined; }
+                else if ("cancelled".equals(st)) { title = mine ? "ألغيت المكالمة" : "مكالمة فائتة"; icon = mine ? R.drawable.ic_log_declined : R.drawable.ic_log_missed; }
+                else { title = mine ? "لم يُجب" : "مكالمة فائتة"; icon = R.drawable.ic_log_missed; }
+                String sub = timeStr == null ? "" : timeStr;
+                if ("answered".equals(st) && durSec != null && durSec > 0) {
+                    long s = durSec;
+                    sub = String.format(Locale.US, "%02d:%02d", s / 60, s % 60) + "  \u2022  " + sub;
+                }
+                String full = title + "\n" + sub;
+                TextView pill = MsgViews.sysPill(act, full);
+                android.text.SpannableString sp = new android.text.SpannableString(full);
+                sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, title.length(), 0);
+                sp.setSpan(new android.text.style.RelativeSizeSpan(0.88f), title.length() + 1, sp.length(), 0);
+                pill.setText(sp);
+                pill.setCompoundDrawablePadding(dp(8));
+                pill.setCompoundDrawablesWithIntrinsicBounds(null, null, androidx.core.content.ContextCompat.getDrawable(act, icon), null);
+                msgArea.addView(pill);
+                style(pill);
             }
 
             String dayLabel(long ts) {
