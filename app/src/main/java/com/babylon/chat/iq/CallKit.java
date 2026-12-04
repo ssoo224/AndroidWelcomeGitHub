@@ -193,13 +193,22 @@ final class CallKit {
             PendingIntent decline = PendingIntent.getBroadcast(c, 13,
                     new Intent(c, CallActionReceiver.class).setAction(ACT_DECLINE).putExtra(EXTRA_CALL_ID, callId), piFlags());
 
+            // العرض الموسّع/المنبثق: فيه زرّا «رفض» الأحمر و«رد» الأخضر (بدل أزرار النظام الرمادية)
+            RemoteViews big = new RemoteViews(c.getPackageName(), R.layout.notif_call);
+            big.setTextViewText(R.id.notif_title, nm.isEmpty() ? "Babylon Chat" : nm);
+            big.setTextViewText(R.id.notif_text, "مكالمة صوتية واردة...");
+            if (av != null) big.setImageViewBitmap(R.id.notif_avatar, av);
+            big.setOnClickPendingIntent(R.id.btn_answer, answer);
+            big.setOnClickPendingIntent(R.id.btn_decline, decline);
+
             NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_CALLS)
                     .setSmallIcon(R.drawable.ic_stat_message)
                     .setContentTitle(nm.isEmpty() ? "Babylon Chat" : nm)
                     .setContentText("مكالمة صوتية واردة...")
                     .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                     .setCustomContentView(rv)
-                    .setCustomBigContentView(rv)
+                    .setCustomBigContentView(big)
+                    .setCustomHeadsUpContentView(big)
                     .setCategory(NotificationCompat.CATEGORY_CALL)
                     .setPriority(NotificationCompat.PRIORITY_MAX)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -208,9 +217,7 @@ final class CallKit {
                     .setAutoCancel(false)
                     .setTimeoutAfter(RING_MS)
                     .setFullScreenIntent(full, true)
-                    .setContentIntent(full)
-                    .addAction(0, "رفض", decline)
-                    .addAction(0, "رد", answer);
+                    .setContentIntent(full);
             if (Build.VERSION.SDK_INT < 26) {
                 b.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE));
                 b.setVibrate(new long[]{0, 800, 600, 800, 600, 800});

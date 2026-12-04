@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
@@ -432,6 +433,24 @@ public class CallActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ بناء الواجهة
+    /** شاشة كاملة حقيقية: شريط الحالة والتنقل شفافان فتظهر الخلفية الذهبية تحتهما (بلا شريط برتقالي ولا مستطيل أبيض). */
+    private void immersive() {
+        android.view.Window w = getWindow();
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) {
+            w.setStatusBarContrastEnforced(false);
+            w.setNavigationBarContrastEnforced(false);   // يمنع «المستطيل الأبيض» خلف أزرار/إيماءات التنقل
+        }
+        if (Build.VERSION.SDK_INT >= 28) {   // التمدد حتى منطقة النوتش
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(lp);
+        }
+        AuthTheme.systemBars(w, dark);   // التمدد تحت الأشرطة + لون أيقوناتها (فاتحة في الليلي)
+    }
+
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private static String nz(String s) { return s == null ? "" : s; }
@@ -490,7 +509,7 @@ public class CallActivity extends Activity {
         cMuted = dark ? AuthTheme.MUTED : 0xFF6B7A8C;
         cGold = dark ? AuthTheme.GOLD_LABEL : 0xFFB8860B;
         cGlass = dark ? 0x30FFFFFF : 0x18000000;
-        AuthTheme.systemBars(getWindow(), dark);
+        immersive();
 
         final FrameLayout root = new FrameLayout(this);
         root.setBackground(AuthTheme.authBg(this, dark));
