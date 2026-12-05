@@ -1,4 +1,4 @@
-const { admin, db, crypto, normEmail, docId, hashCode, PURPOSES, readBody } = require('./_lib');
+const { admin, db, crypto, normEmail, docId, hashCode, PURPOSES, readBody, DEV_EMAILS, getIp, ipBan, emailBan, untilText } = require('./_lib');
 
 const MAX_ATTEMPTS = 5;
 
@@ -26,6 +26,13 @@ module.exports = async (req, res) => {
       email = normEmail(b.email);
     }
     if (!email) return res.status(400).json({ error: 'الكود غير صحيح' });
+
+    if (!DEV_EMAILS.includes(email)) {
+      const eb = await emailBan(email);
+      if (eb) return res.status(403).json({ error: 'هذا البريد الإلكتروني محظور ' + untilText(eb.until), banned: true, until: eb.until });
+      const ib = await ipBan(getIp(req));
+      if (ib) return res.status(403).json({ error: 'أنت محظور من استخدام التطبيق (حظر IP) ' + untilText(ib.until), banned: true, until: ib.until });
+    }
 
     const password = String(b.password || '');
     const newPassword = String(b.newPassword || '');

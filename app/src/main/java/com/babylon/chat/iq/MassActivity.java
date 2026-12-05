@@ -3181,6 +3181,12 @@ public class MassActivity extends Activity {
                     card.addView(sv0);
                 }
 
+                if (isDeveloper()) {   // للمطوّر فقط: معلومات المستخدم (IP والجهاز) مع أزرار الحظر
+                    View inf = menuItem(R.drawable.ic_info_20, "المعلومات", cGold());
+                    inf.setOnClickListener(x -> { pwRef[0].dismiss(); AdminKit.showUserInfo(act, uid, otherName); });
+                    card.addView(inf);
+                }
+
                 // ---- القائمة متصلة بالنقاط الثلاث: سهم صغير يشير إلى النقاط، وتنبثق القائمة من مركزها ----
                 final int pad = dp(10), caretW = dp(16), caretH = dp(8), edge = dp(10);
                 card.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
@@ -11064,6 +11070,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 box.addView(devBcLog, new LinearLayout.LayoutParams(-1, -2));
                 ((LinearLayout.LayoutParams) devBcLog.getLayoutParams()).bottomMargin = dp(18);
                 listenBroadcastLog();
+
+                // ---- الحظر: IP وإيميل (يفتح شاشة إدارة الحظر)
+                TextView tbn = sessText("الحظر", 12.5f, cGold(), true);
+                LinearLayout.LayoutParams tbnp = new LinearLayout.LayoutParams(-2, -2); tbnp.setMargins(dp(6), 0, dp(6), dp(8));
+                box.addView(tbn, tbnp);
+                LinearLayout.LayoutParams bnp = new LinearLayout.LayoutParams(-1, dp(46)); bnp.bottomMargin = dp(18);
+                box.addView(devBtn("إدارة الحظر (IP والإيميل)", false, x -> act.startActivity(new Intent(act, BanAdminActivity.class))), bnp);
 
                 TextView t1 = sessText("الحساب", 12.5f, cGold(), true);
                 LinearLayout.LayoutParams t1p = new LinearLayout.LayoutParams(-2, -2); t1p.setMargins(dp(6), 0, dp(6), dp(8));

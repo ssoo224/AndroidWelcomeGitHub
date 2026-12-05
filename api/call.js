@@ -1,4 +1,4 @@
-const { admin, db, readBody, tokensOf, sendPush, crypto } = require('./_lib');
+const { admin, db, readBody, tokensOf, sendPush, crypto, getIp, ipBan, isDevToken } = require('./_lib');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
 
 const RING_MS = 45 * 1000;
@@ -64,6 +64,10 @@ module.exports = async (req, res) => {
 
     // ---------- بدء مكالمة ----------
     if (action === 'start') {
+      if (!isDevToken(decoded)) {
+        const ib = await ipBan(getIp(req));
+        if (ib) return fail(res, 403, 'أنت محظور من استخدام التطبيق');
+      }
       const to = String(b.to || '');
       if (!to || to === uid) return fail(res, 400, 'طلب غير صالح');
 

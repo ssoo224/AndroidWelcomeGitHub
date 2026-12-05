@@ -127,4 +127,55 @@ async function sendPush(tokenDocs, data) {
   return { ok, fail, err: err.trim() };
 }
 
-module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush };
+// ---------------------------------------------------------------- الحظر (IP / إيميل)
+// IP الحقيقي للمستخدم: Vercel يكتب x-forwarded-for بنفسه (لا يُلحق به ما يرسله العميل)
+const getIp = (req) => {
+  const h = req.headers || {};
+  const raw = h['x-vercel-forwarded-for'] || h['x-forwarded-for'] || h['x-real-ip'] || (req.socket && req.socket.remoteAddress) || '';
+  return String(raw).split(',')[0].trim().replace(/^::ffff:/, '');
+};
+const ipKey = (ip) => String(ip || '').replace(/[^0-9a-fA-F:.]/g, '_').slice(0, 64);
+const emailKey = (e) => crypto.createHash('sha256').update(normEmail(e)).digest('hex');
+const untilText = (until) => (until ? 'حتى ' + new Date(until).toISOString().slice(0, 10) : 'بشكل دائم');
+
+// يعيد { until, reason } إن كان محظوراً الآن، وإلا null (الحظر المنتهي يُهمل)
+async function ipBan(ip) {
+  if (!ip) return null;
+  const d = await db.collection('bannedIps').doc(ipKey(ip)).get();
+  if (!d.exists) return null;
+  const until = d.get('until') || 0;
+  if (until && until < Date.now()) return null;
+  return { until, reason: d.get('reason') || '' };
+}
+async function emailBan(email) {
+  if (!email) return null;
+  const d = await db.collection('bannedEmails').doc(emailKey(email)).get();
+  if (!d.exists) return null;
+  const until = d.get('until') || 0;
+  if (until && until < Date.now()) return null;
+  return { until, reason: d.get('reason') || '' };
+}
+
+// هل صاحب التوكن مطوّر؟ إن وُضع DEV_UIDS في Vercel فالتحقق بالـUID حصراً (الأقوى)،
+// وإلا يُشترط أن يكون إيميله ضمن القائمة وموثّقاً (يمنع من يسجّل إيميل مطوّر بدون ملكيته).
+function isDevToken(decoded) {
+  if (!decoded) return false;
+  const uids = String(process.env.DEV_UIDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (uids.length) return uids.includes(decoded.uid);
+  return DEV_EMAILS.includes(normEmail(decoded.email)) && decoded.email_verified === true;
+}
+
+// حذف حساب بالكامل: الجلسات، بيانات Firestore (فيتحرر اسم المستخدم)، توكنات الإشعارات، ثم حساب الدخول (فيتحرر الإيميل)
+async function wipeAccount(uid) {
+  try { await admin.auth().revokeRefreshTokens(uid); } catch (e) { /* قد لا يوجد */ }
+  try { await db.recursiveDelete(db.collection('users').doc(uid)); } catch (e) { console.error('wipe users', e); }
+  try {
+    const t = await db.collection('pushTokens').where('uid', '==', uid).get();
+    if (!t.empty) { const wb = db.batch(); t.forEach((d) => wb.delete(d.ref)); await wb.commit(); }
+  } catch (e) { console.error('wipe tokens', e); }
+  try { await db.collection('userDevices').doc(uid).delete(); } catch (e) { /* لا شيء */ }
+  try { await admin.auth().deleteUser(uid); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
+}
+
+module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush,
+  getIp, ipKey, emailKey, untilText, ipBan, emailBan, isDevToken, wipeAccount };

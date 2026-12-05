@@ -27,7 +27,10 @@ public class BabylonApp extends Application {
             @Override public void onActivityResumed(Activity a) {
                 FontManager.install(a);
                 // فحص التحديث عند فتح التطبيق (شاشة الدخول أو الرئيسية)، مرة كل 10 دقائق كحد أقصى
-                if (a instanceof MassActivity || a instanceof Main2Activity) { try { UpdateChecker.check(a); } catch (Throwable ignored) { } }
+                if (a instanceof MassActivity || a instanceof Main2Activity) {
+                    try { BanGate.check(a); } catch (Throwable ignored) { }       // حظر IP/إيميل + تسجيل معلومات الجهاز
+                    try { UpdateChecker.check(a); } catch (Throwable ignored) { }
+                }
             }
             @Override public void onActivityPaused(Activity a) { }
             @Override public void onActivityStopped(Activity a) { Notifier.activityStopped(); Presence.activityStopped(); }

@@ -122,6 +122,22 @@
 			android:name=".CallActionReceiver"
 			android:exported="false" />
 
+		<!-- الحظر -->
+		<activity
+			android:name=".BannedActivity"
+			android:exported="false"
+			android:launchMode="singleTask"
+			android:screenOrientation="portrait"
+			android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode|density|fontScale|layoutDirection|locale"
+			android:theme="@style/NoActionBar" />
+
+		<activity
+			android:name=".BanAdminActivity"
+			android:exported="false"
+			android:screenOrientation="portrait"
+			android:windowSoftInputMode="adjustResize"
+			android:theme="@style/NoActionBar" />
+
 		<!-- إشعارات الرسائل عبر FCM -->
 		<service
 			android:name=".PushService"

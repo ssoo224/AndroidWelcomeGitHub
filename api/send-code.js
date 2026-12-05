@@ -1,4 +1,4 @@
-const { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody } = require('./_lib');
+const { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, getIp, ipBan, emailBan, untilText } = require('./_lib');
 
 const COOLDOWN_MS = 60 * 1000;
 const TTL_MS = 10 * 60 * 1000;
@@ -35,6 +35,14 @@ module.exports = async (req, res) => {
       }
       if (purpose === 'signup' && exists) return res.status(409).json({ error: 'هذا البريد مسجّل مسبقاً' });
       if (purpose === 'reset' && !exists) return res.status(404).json({ error: 'هذا البريد غير مسجّل' });
+    }
+
+    // حظر الإيميل (بمدة) وحظر الـIP: لا تسجيل ولا دخول ولا استعادة (المطوّرون مستثنون)
+    if (!DEV_EMAILS.includes(email)) {
+      const eb = await emailBan(email);
+      if (eb) return res.status(403).json({ error: 'هذا البريد الإلكتروني محظور ' + untilText(eb.until), banned: true, until: eb.until });
+      const ib = await ipBan(getIp(req));
+      if (ib) return res.status(403).json({ error: 'أنت محظور من استخدام التطبيق (حظر IP) ' + untilText(ib.until), banned: true, until: ib.until });
     }
 
     const ref = db.collection('emailCodes').doc(docId(purpose, email));
