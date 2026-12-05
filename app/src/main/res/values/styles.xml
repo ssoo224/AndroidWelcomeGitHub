@@ -29,6 +29,12 @@
 		<item name="android:colorControlNormal">@color/colorControlNormal</item>
 		<item name="android:buttonStyle">@style/FlatButton</item>
 	</style>
+	<!-- شاشة البداية: خلفية داكنة من أول لحظة (بدل النافذة البيضاء أثناء تشغيل التطبيق البارد) -->
+	<style name="SplashTheme" parent="NoActionBar">
+		<item name="android:windowBackground">#FF0F1923</item>
+		<item name="android:statusBarColor">@android:color/transparent</item>
+		<item name="android:navigationBarColor">@android:color/transparent</item>
+	</style>
 	<!-- شاشة المحادثات: نافذة شفافة كي تُبنى خلف السبلاش (تبقى ظاهرة تحتها) ثم تُكشف عند اكتمال اللوگو -->
 	<style name="MassTranslucent" parent="NoActionBar">
 		<item name="android:windowIsTranslucent">true</item>

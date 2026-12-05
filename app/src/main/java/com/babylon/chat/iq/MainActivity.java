@@ -93,7 +93,16 @@ public class MainActivity extends Activity {
             Handoff.whenReady(() -> {
                 MassActivity m = Handoff.mass();
                 if (m == null) { finish(); return; }
-                m.revealFromSplash(() -> { Handoff.begin(); finish(); overridePendingTransition(0, 0); });   // begin() يفرّغ المرجع الساكن لـMassActivity
+                m.revealFromSplash(() -> {
+                    // نافذة المحادثات شفافة (كي تُبنى خلف السبلاش). إغلاق السبلاش وهي شفافة يُجبر النظام على إظهار الشاشة الرئيسية لإطار واحد،
+                    // فنحوّلها لنافذة معتمة أولاً (واجهة النظام المخفية convertFromTranslucent؛ إن لم تتوفر نكمل كالسابق) ثم نغلق السبلاش بعد لحظة.
+                    try {
+                        java.lang.reflect.Method cm = android.app.Activity.class.getDeclaredMethod("convertFromTranslucent");
+                        cm.setAccessible(true);
+                        cm.invoke(m);
+                    } catch (Throwable ignored) { }
+                    handler.postDelayed(() -> { Handoff.begin(); finish(); overridePendingTransition(0, 0); }, 180);
+                });   // begin() يفرّغ المرجع الساكن لـMassActivity
             }, () -> finish());   // فشلت MassActivity وتولّت هي المسار البديل بنفسها
         });
     }
