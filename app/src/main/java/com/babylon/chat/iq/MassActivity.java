@@ -497,6 +497,8 @@ public class MassActivity extends Activity {
             LinearLayout blkBanner;
             String curPage = "homeView", prevPage = "homeView", curChat = "";
             String replyText = null, otherName = "", otherUser = "";
+            Boolean myVerifiedCache = null;   // هل ملفي موثّق بحقل isVerified (يُقرأ مرة واحدة)
+            boolean devEmailSynced = false;     // مزامنة إيميل المطوّر لملفه ليراه الآخرون موثّقاً
             String replyId = null, replyKind = "text"; boolean replyMine = false;   // حقول الرد بصيغة الـ HTML
             View editing = null;
             // ---- تحديد عدة رسائل + التثبيت (multiSelectBar / pinnedBar في الـ HTML)
@@ -2562,10 +2564,28 @@ public class MassActivity extends Activity {
                 if (pSt != null) setPfStatus(pSt, true, "متصل الآن");
                 TextView sxAv = tv("sxAvatar");
                 if (sxAv != null) sxAv.setText(letter);
+                // شارة التوثيق الذهبية على ملفي أنا أيضاً (كانت تظهر عند الآخرين فقط): للمطوّر أو من عليه isVerified
+                boolean selfVerified = isDeveloper() || Boolean.TRUE.equals(myVerifiedCache);
                 TextView pName = tv("pHeaderName");
-                if (pName != null) pName.setText(userName);
+                if (pName != null) pName.setText(selfVerified ? withVerified(userName) : userName);
                 TextView sxName = tv("sxName");
-                if (sxName != null) sxName.setText(userName);
+                if (sxName != null) sxName.setText(selfVerified ? withVerified(userName) : userName);
+                if (myVerifiedCache == null && myUid != null) {
+                    myVerifiedCache = Boolean.FALSE;
+                    try {
+                        db.collection("users").document(myUid).get().addOnSuccessListener(vd -> {
+                            if (vd != null && Boolean.TRUE.equals(vd.getBoolean("isVerified"))) { myVerifiedCache = Boolean.TRUE; fillProfile(); }
+                        });
+                    } catch (Throwable ignored) { }
+                }
+                if (isDeveloper() && !devEmailSynced && myUid != null && mAuth != null && mAuth.getCurrentUser() != null) {
+                    devEmailSynced = true;   // ملف المطوّر القديم قد يخلو من حقل email، فلا يظهر للآخرين موثّقاً
+                    try {
+                        java.util.Map<String, Object> em = new java.util.HashMap<>();
+                        em.put("email", mAuth.getCurrentUser().getEmail());
+                        db.collection("users").document(myUid).set(em, com.google.firebase.firestore.SetOptions.merge());
+                    } catch (Throwable ignored) { }
+                }
                 TextView pUser = tv("pHeaderUser");
                 if (pUser != null) pUser.setText(userUsername.length() > 0 ? "@" + userUsername : "لا يوجد مُعرف");
                 TextView sxUser = tv("sxUser");
