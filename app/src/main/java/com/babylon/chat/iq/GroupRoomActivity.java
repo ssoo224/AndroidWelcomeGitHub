@@ -370,7 +370,7 @@ public class GroupRoomActivity extends Activity {
         try { pw.showAtLocation(decor, Gravity.NO_GRAVITY, left - pad, top - pad); } catch (Throwable e) { return; }
         bar.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).translationZ(0f).setDuration(220).setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.3f, 1.15f)).start();
     }
-    private void pickImage() { if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; } Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("*/*"); i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}); startActivityForResult(i, 11); }
+    private void pickImage() { if (!canSend("media", me(), meta)) { toast(this, "إرسال الصور غير مسموح لك في هذه المجموعة"); return; } GalleryActivity.pick(this, 11, true); }
     private void sendImage(final android.net.Uri uri) {
         new Thread(() -> {
             try {
@@ -643,7 +643,7 @@ public class GroupRoomActivity extends Activity {
             if ((media && !isImg) || "bubMine".equals(bub.getTag()) || "bubOther".equals(bub.getTag())) bub.setBackground(bubbleBg(mine, first, last));   // الإيموجي بلا فقاعة كما في الدردشة الخاصة
             int txtColor = mine ? t.pal.textMine : t.crInk, metaColor = mine ? (t.pal.textMine & 0x00FFFFFF | 0xE6000000) : t.crMuted;
             if (!mine && first) {
-                LinearLayout hd = new LinearLayout(A); hd.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); hd.setGravity(Gravity.CENTER_VERTICAL); TextView sn = tv(A, t, userName(sid), 13.5f, colorOf(sid), true); sn.setText(badged(user(sid), sn.getText(), t.u(14), t.u(4))); sn.setSingleLine(true); sn.setEllipsize(TextUtils.TruncateAt.END); sn.setMaxWidth(Math.min(t.u(200), Math.round(screen * .46f))); hd.addView(sn);
+                LinearLayout hd = new LinearLayout(A); hd.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); hd.setGravity(Gravity.CENTER_VERTICAL); TextView sn = tv(A, t, userName(sid), 13.5f, colorOf(sid), true); sn.setSingleLine(true); sn.setEllipsize(TextUtils.TruncateAt.END); sn.setMaxWidth(Math.min(t.u(200), Math.round(screen * .46f))); hd.addView(sn);
                 View sp = new View(A); hd.addView(sp, lpw(0, 1, 1)); String tt = title(sid, meta);
                 if (!tt.isEmpty()) { String r = role(sid, meta); TextView rl = tv(A, t, tt, 11.5f, r.equals("owner") ? (t.dark ? 0xFFA78BFA : 0xFF7C3AED) : r.equals("admin") ? (t.dark ? 0xFF4ADE80 : 0xFF16A34A) : t.sub, true); int bg = r.equals("owner") ? (t.dark ? 0x33A78BFA : 0x1F7C3AED) : r.equals("admin") ? (t.dark ? 0x294ADE80 : 0x1F16A34A) : 0x2E8798AA; rl.setBackground(round(bg, t.u(10))); rl.setPadding(t.u(10), t.u(2), t.u(10), t.u(2)); LinearLayout.LayoutParams rp = lp(-2, -2); rp.setMarginStart(t.u(10)); hd.addView(rl, rp); }
                 LinearLayout.LayoutParams hp = lp(-1, -2); hp.bottomMargin = t.u(3); hp.leftMargin = t.u(2); hp.rightMargin = t.u(2); bub.addView(hd, 0, hp); hd.setOnClickListener(v -> { if (selecting) toggleSel(d); else openInfo(sid); });

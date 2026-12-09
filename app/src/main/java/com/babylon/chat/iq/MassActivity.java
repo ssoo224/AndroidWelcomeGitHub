@@ -2162,7 +2162,7 @@ public class MassActivity extends Activity {
                     if (inChat) {
                         View csp = v("chatSearchPanel");
                         if (csp != null && csp.getVisibility() == View.VISIBLE) { bars.syncChatSearch(csPanelBg()); return; }   // شريط الإشعارات يمتد بلون شريط البحث
-                        bars.syncChat(blkBanner != null ? cSf() : Tk.chatSurface(dark)); return;
+                        bars.syncChat(blkBanner != null ? cSf() : (ChatWallpaper.has(act) ? ChatWallpaper.barColor(act, dark) : Tk.chatSurface(dark))); return;
                     }   // HTML: شريط الحالة شفاف (الزجاج خلفه) + شريط الإيماءات بلون خلفية المحادثة الصلب
                     else {
                         top = cBg();
@@ -9480,13 +9480,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             void pickImage() {
                 if (blocked) return;
                 pendingMediaCallback = uri -> prepareMedia(uri);
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.setType("*/*");
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});   // accept="image/*,video/*" في الـ HTML
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                try {
-                    act.startActivityForResult(Intent.createChooser(i, "اختر صورة أو فيديو"), REQ_PICK_MEDIA);
-                } catch (Exception e) { toast("لا توجد تطبيقات لعرض الصور"); }
+                GalleryActivity.pick(act, REQ_PICK_MEDIA, true);   // استوديو التطبيق (صور وفيديو)
             }
 
             void uploadImage(Uri uri) {
@@ -9735,11 +9729,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             void pickProfilePhoto() {
                 pendingImageCallback = uri -> saveProfilePhoto(uri);
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.setType("image/*");
-                try {
-                    act.startActivityForResult(Intent.createChooser(i, "اختر صورة"), REQ_PICK_IMAGE);
-                } catch (Exception e) { toast("لا توجد تطبيقات لعرض الصور"); }
+                GalleryActivity.pick(act, REQ_PICK_IMAGE, false);   // استوديو التطبيق (صور فقط)
             }
 
             void saveProfilePhoto(Uri uri) {
@@ -10734,6 +10724,81 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             // ====================== ثيم وخلفية المحادثة (buildThemeStrip / setTheme / applyPrefs في الـ HTML) ======================
             /** شريط الثيمات: بطاقات 96dp، مصغّر 132dp بحدّ 3dp (ذهبي للمحدد وبحجم 1.03)، فقاعتان وزخرفة الثيم والرمز الكبير والاسم. */
+            /** بطاقة خلفية من الاستوديو: تظهر أول شريط الثيمات (مصغّرة الصورة الحالية أو أيقونة +). */
+            void addWallpaperCard(LinearLayout strip) {
+                final boolean has = ChatWallpaper.has(act);
+                LinearLayout card = new LinearLayout(act);
+                card.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(96), -2);
+                cp.setMarginEnd(dp(10));
+                card.setLayoutParams(cp);
+
+                FrameLayout ring = new FrameLayout(act);
+                ring.setPadding(dp(3), dp(3), dp(3), dp(3));
+                GradientDrawable rb = new GradientDrawable();
+                rb.setColor(0x00000000);
+                rb.setCornerRadius(dp(17));
+                rb.setStroke(dp(2), has ? cGold() : 0x00000000);
+                ring.setBackground(rb);
+                card.addView(ring, new LinearLayout.LayoutParams(-1, dp(138)));
+
+                FrameLayout thumb = new FrameLayout(act);
+                GradientDrawable tb = new GradientDrawable();
+                tb.setColor(cSf());
+                tb.setCornerRadius(dp(13));
+                thumb.setBackground(tb);
+                thumb.setClipToOutline(true);
+                thumb.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override public void getOutline(View vw, android.graphics.Outline o) { o.setRoundRect(0, 0, vw.getWidth(), vw.getHeight(), dp(13)); }
+                });
+                ring.addView(thumb, new FrameLayout.LayoutParams(-1, -1));
+                ImageView iv = new ImageView(act);
+                if (has && ChatWallpaper.bitmap(act) != null) {
+                    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    iv.setImageBitmap(ChatWallpaper.bitmap(act));
+                    thumb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                } else {
+                    iv.setImageResource(R.drawable.ic_gallery_big);
+                    iv.setColorFilter(cGold());
+                    FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER);
+                    thumb.addView(iv, ip);
+                }
+                TextView lab = new TextView(act);
+                lab.setText(has ? "صورتك" : "من الاستوديو");
+                lab.setTextSize(12.5f);
+                lab.setGravity(Gravity.CENTER);
+                lab.setTextColor(has ? cGold() : cMuted());
+                lab.setTypeface(null, android.graphics.Typeface.BOLD);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                lp.topMargin = dp(6);
+                card.addView(lab, lp);
+
+                card.setOnClickListener(x -> {
+                    if (has) ChatWallpaper.showOptions(act, dark, () -> pickWallpaper(), () -> { ChatWallpaper.remove(act); applyWallpaperNow(); });
+                    else pickWallpaper();
+                });
+                strip.addView(card, 0);
+            }
+
+            void pickWallpaper() {
+                pendingImageCallback = uri -> {
+                    toast("جارٍ تجهيز الصورة...");
+                    ChatWallpaper.saveFromUri(act, uri, ok -> {
+                        if (ok) { toast("تم تعيين خلفية المحادثة"); applyWallpaperNow(); }
+                        else toast("تعذّر تجهيز الصورة");
+                    });
+                };
+                GalleryActivity.pick(act, REQ_PICK_IMAGE, false);
+            }
+
+            /** يعيد رسم المعاينة وشريط الثيمات والمحادثة وأشرطة النظام بعد تغيير الخلفية. */
+            void applyWallpaperNow() {
+                try { if (chatPreview != null) chatPreview.apply(chatTheme, dark, fontSp, radius); } catch (Throwable ignored) { }
+                try { buildThemeStrip(); } catch (Throwable ignored) { }
+                try { style(v("chatView")); } catch (Throwable ignored) { }
+                try { syncBars(); } catch (Throwable ignored) { }
+            }
+
             void buildThemeStrip() {
                 LinearLayout s = (LinearLayout) v("themeStrip");
                 if (s == null) return;
@@ -10742,6 +10807,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 s.removeAllViews();
                 s.setPadding(dp(4), dp(4), dp(4), dp(12));
                 s.setClipChildren(false); s.setClipToPadding(false);
+                addWallpaperCard(s);   // أول بطاقة: خلفية من الاستوديو
                 for (final ChatThemes.Spec spc : ChatThemes.ALL) {
                     final ChatThemes.Pal p = spc.pal(dark);
                     boolean sel = spc.id.equals(chatTheme);
@@ -11448,6 +11514,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 else if (id.equals("itemDev")) { if (isDeveloper()) show("devView"); }
                 else if (id.equals("devBack")) show("settingsView");
                 else if (id.equals("privacyBack") || id.equals("notifBack") || id.equals("chatSetBack")) show("settingsView");
+                else if (id.equals("itemFeedback")) FeedbackActivity.open(act);
                 else if (id.equals("itemShare")) {
                     // مشاركة التطبيق كملف APK مباشرة إلى أي تطبيق آخر (واتساب، بلوتوث، ملفات...)
                     final android.widget.Toast wait = android.widget.Toast.makeText(act, "جارٍ تجهيز ملف التطبيق…", android.widget.Toast.LENGTH_SHORT); wait.show();
@@ -11632,7 +11699,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         "pBioRow", "pUserRow", "editBack", "btnCancelEdit", "btnSaveProfile", "otherBack",
                         "otherMsgBtn", "pTabStoriesBtn", "otherBlockBtn", "otherMoreBtn", "settingsThemeToggle", "sxHero",
                         "itemChatSettings", "itemNotif", "itemPrivacy", "privacyBack", "notifBack",
-                        "chatSetBack", "itemShare", "itemLogout", "itemDelete", "itemChangePass",
+                        "chatSetBack", "itemFeedback", "itemShare", "itemLogout", "itemDelete", "itemChangePass",
                         "itemChangeEmail", "itemBlocked", "segLastSeen_show", "segLastSeen_hide",
                         "segAvatar_show", "segAvatar_hide", "itemClearCache", "itemWipe", "itemAbout",
                         "itemSessions", "sessBack", "itemDev", "devBack", "pushOnBtn", "pushOffBtn", "soundOnBtn", "soundOffBtn", "ntfSoundOnBtn", "ntfSoundOffBtn", "notifSysRow", "notifHideRow", "chatBack", "chatUserInfo",

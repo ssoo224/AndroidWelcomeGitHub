@@ -164,13 +164,7 @@ public final class StoryComposer {
     }
 
     private void pickMedia() {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        try {
-            act.startActivityForResult(Intent.createChooser(i, "اختر صورة أو فيديو"), REQ_PICK_MEDIA);
-        } catch (Exception e) { msg("لا توجد تطبيقات لعرض الصور"); }
+        GalleryActivity.pick(act, REQ_PICK_MEDIA, true);   // استوديو التطبيق (صور وفيديو)
     }
 
     /** يُستدعى من Activity.onActivityResult؛ يرجع true إذا كان الطلب يخصّنا. */

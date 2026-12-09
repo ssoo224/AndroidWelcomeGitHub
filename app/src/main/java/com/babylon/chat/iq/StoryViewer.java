@@ -1773,13 +1773,7 @@ public final class StoryViewer {
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-2, -2); np.setMarginStart(dp(9));
         media.addView(pickedName, np);
         media.setOnClickListener(v -> {
-            try {
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-                i.setType("*/*");
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
-                act.startActivityForResult(Intent.createChooser(i, "اختر صورة أو فيديو"), REQ_PICK);
-            } catch (Throwable e) { AppToast.show(act, "لا توجد تطبيقات لاختيار الملفات"); }
+            GalleryActivity.pick(act, REQ_PICK, true);   // استوديو التطبيق
         });
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2); mp.topMargin = dp(11);
         card.addView(media, mp);

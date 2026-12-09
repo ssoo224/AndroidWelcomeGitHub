@@ -426,6 +426,81 @@
 				</LinearLayout>
 			</LinearLayout>
 
+			<!-- قسم الملاحظات والاقتراحات -->
+			<TextView
+				android:id="@+id/fbSection"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="16dp"
+				android:layout_marginBottom="6dp"
+				android:layout_marginStart="24dp"
+				android:text="ملاحظاتك"
+				android:textSize="12.5sp"
+				android:textStyle="bold"
+				android:tag="m" />
+
+			<LinearLayout
+				android:id="@+id/fbCard"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical"
+				android:tag="card"
+				android:elevation="0dp"
+				android:layout_marginStart="16dp"
+				android:layout_marginEnd="16dp">
+
+				<LinearLayout
+					android:id="@+id/itemFeedback"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:padding="14dp"
+					android:gravity="center_vertical"
+					android:orientation="horizontal">
+					<TextView
+						android:id="@+id/fbIcon"
+						android:layout_width="40dp"
+						android:layout_height="40dp"
+						android:gravity="center"
+						android:text=""
+						android:drawableStart="@drawable/ic_feedback_20"
+						android:textSize="18sp"
+						android:textColor="#FFFFFF"
+						android:tag="ic:#F59E0B" />
+					<LinearLayout
+						android:id="@+id/fbCol"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:orientation="vertical"
+						android:layout_weight="1"
+						android:layout_marginStart="14dp">
+						<TextView
+							android:id="@+id/fbTitle"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="اقتراح إضافات أو إرسال مشكلة"
+							android:textSize="15.5sp"
+							android:textStyle="bold"
+							android:tag="t" />
+						<TextView
+							android:id="@+id/fbSub"
+							android:layout_width="wrap_content"
+							android:layout_height="wrap_content"
+							android:text="أخبرنا بما تتمناه أو بما واجهك، وتصلنا رسالتك بالبريد مباشرة"
+							android:textSize="11.5sp"
+							android:textStyle="bold"
+							android:tag="m" />
+					</LinearLayout>
+					<TextView
+						android:id="@+id/fbChev"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="‹"
+						android:textSize="22sp"
+						android:textStyle="bold"
+						android:tag="m" />
+				</LinearLayout>
+			</LinearLayout>
+
 			<!-- قسم مشاركة التطبيق -->
 			<TextView
 				android:id="@+id/textview759"

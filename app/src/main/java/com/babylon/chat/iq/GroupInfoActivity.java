@@ -73,7 +73,7 @@ public class GroupInfoActivity extends Activity {
         if (tag) { View tg = tagText != null ? tv(this, t, tagText, 12, t.sub, false) : roleTag(u); if (tg != null) { if (tagText == null && rank(u) <= 1) { tg.setBackground(round(0x26D4AF37, t.u(10))); tg.setPadding(t.u(9), t.u(3), t.u(9), t.u(3)); } r.addView(tg, lp(-2, -2)); } }
         LinearLayout x = new LinearLayout(this); x.setOrientation(LinearLayout.VERTICAL); x.setPadding(t.u(10), 0, t.u(13), 0);
         boolean muted = isTrue(map(d, "muted").get(u)) && rank(u) == 2;
-        String nm = g.name + (u.equals(me()) ? "  (أنت)" : "") + (muted ? "  · مقيّد" : ""); TextView n = rt(tv(this, t, nm, 15.5f, t.text, true)); n.setText(badged(g, n.getText(), t.u(16), t.u(4))); n.setSingleLine(true); n.setEllipsize(android.text.TextUtils.TruncateAt.END); x.addView(n, lp(-1, -2));
+        String nm = g.name + (u.equals(me()) ? "  (أنت)" : "") + (muted ? "  · مقيّد" : ""); TextView n = rt(tv(this, t, nm, 15.5f, t.text, true)); n.setSingleLine(true); n.setEllipsize(android.text.TextUtils.TruncateAt.END); x.addView(n, lp(-1, -2));
         String sub = subOverride != null ? subOverride : (g.username.isEmpty() ? "" : "@" + g.username);
         if (!sub.isEmpty()) { TextView sv = rt(tv(this, t, sub, 13, t.sub, false)); sv.setSingleLine(true); sv.setEllipsize(android.text.TextUtils.TruncateAt.END); sv.setTextDirection(View.TEXT_DIRECTION_ANY_RTL); LinearLayout.LayoutParams sp = lp(-1, -2); sp.topMargin = t.u(2); x.addView(sv, sp); }
         r.addView(x, lpw(0, -2, 1));
@@ -92,7 +92,7 @@ public class GroupInfoActivity extends Activity {
         FrameLayout avw = new FrameLayout(this); avw.setClipChildren(false); Av av = new Av(this, 104 * t.s); av.setGroup(d); av.ring(0xFFD4AF37, t.u(3), t.u(3), t.card); avw.addView(av, new FrameLayout.LayoutParams(t.k(104), t.k(104)));
         if (canInfo) {
             FrameLayout cam = new FrameLayout(this); GradientDrawable_set(cam); cam.addView(new Ic(this, IC_CAM_FILL, 0xFFFFFFFF, 18, true), center(this, 18));
-            avw.addView(cam, new FrameLayout.LayoutParams(t.k(34), t.k(34), Gravity.BOTTOM | Gravity.RIGHT)); avw.setOnClickListener(v -> { Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.setType("image/*"); startActivityForResult(i, 5); });
+            avw.addView(cam, new FrameLayout.LayoutParams(t.k(34), t.k(34), Gravity.BOTTOM | Gravity.RIGHT)); avw.setOnClickListener(v -> { GalleryActivity.pick(this, 5, false); });
         }
         LinearLayout.LayoutParams ap = lp(t.k(104), t.k(104)); ap.topMargin = -t.u(52); ap.bottomMargin = t.u(14); hero.addView(avw, ap);
         LinearLayout nm = ltrRow(); nm.setGravity(Gravity.CENTER); TextView ntv = tv(this, t, s(d, "name").isEmpty() ? "مجموعة" : s(d, "name"), 21, t.text, true); nm.addView(ntv);

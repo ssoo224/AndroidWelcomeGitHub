@@ -145,6 +145,9 @@ public final class ChatPreview {
         ChatThemes.Spec sp = ChatThemes.byId(themeId);
         ChatThemes.Pal p = ChatThemes.previewPal(sp.id, dark);
         host.setBackgroundColor(p.chatBg);
+        boolean wp = ChatWallpaper.has(host.getContext());   // المعاينة تعرض صورة الاستوديو إن كانت مفعّلة
+        if (wp) host.setBackground(ChatWallpaper.drawable(host.getContext(), dark));
+        pattern.setVisibility(wp ? View.GONE : View.VISIBLE);
         int pageBg = Tk.pageBg(dark);
         fadeTop.setBackground(fade(pageBg, true));
         fadeBottom.setBackground(fade(pageBg, false));

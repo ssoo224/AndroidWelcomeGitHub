@@ -220,6 +220,8 @@ public final class Tk {
 
     /** خلفية غرفة المحادثة بحسب الثيم: نقوش الثيم (#chatPattern) بنفس شفافية الـ HTML تماماً: .06 ليلي / .07 نهاري (بابل) و .08 لغير بابل (#chatView .pattern-layer{opacity:…!important}). */
     public static android.graphics.drawable.Drawable chatRoomBg(View v, boolean dark) {
+        android.graphics.drawable.Drawable wall = ChatWallpaper.drawable(v.getContext(), dark);   // صورة الاستوديو كخلفية (إن وُجدت)
+        if (wall != null) return wall;
         ChatThemes.Spec sp = ChatThemes.byId(chatThemeId);
         if (chatPal != null) return new ChatPattern.Bg(v.getContext(), chatPal.chatBg, sp.symbols, chatPal.pattern, 0.08f);
         ChatThemes.Pal b = sp.pal(dark);
