@@ -28,7 +28,7 @@ import com.google.firebase.auth.FirebaseUser;
 public class FeedbackActivity extends Activity {
 
     /** بريد استقبال الملاحظات والاقتراحات: غيّره هنا فقط عند الحاجة. */
-    private static final String EMAIL = "anldheb429@gmail.com";
+    private static final String EMAIL = "babylnsupport@gmail.com";
     private static final int REQ_ATTACH = 4401;
 
     static void open(Activity from) { from.startActivity(new Intent(from, FeedbackActivity.class)); }
@@ -86,7 +86,7 @@ public class FeedbackActivity extends Activity {
         TextView i1 = UiKit.text(this, "رأيك يهمنا", 15.5f, p.goldText, true);
         i1.setGravity(Gravity.RIGHT);
         intro.addView(i1, new LinearLayout.LayoutParams(-1, -2));
-        TextView i2 = UiKit.text(this, "اكتب اقتراحك أو المشكلة اللي واجهتك بالتطبيق، وراح تنفتح رسالة جاهزة بتطبيق البريد ترسلها لنا مباشرة.\n\n"
+        TextView i2 = UiKit.text(this, "اكتب اقتراحك أو المشكلة اللي واجهتك بالتطبيق، وراح تنفتح رسالة جاهزة بتطبيق البريد مباشرة إلى بريد الدعم.\n"
                 + "• للمشكلة: اذكر الصفحة اللي صارت فيها، وأرفق لقطة شاشة إن أمكن.\n"
                 + "• للاقتراح: اشرح الفكرة وشنو الفايدة منها.", 13.5f, p.muted, false);
         i2.setGravity(Gravity.RIGHT);
@@ -157,7 +157,7 @@ public class FeedbackActivity extends Activity {
         tp.topMargin = UiKit.dp(this, 10);
         col.addView(infoToggle, tp);
 
-        TextView note = UiKit.text(this, "تظهر معلومات الجهاز (الموديل وإصدار أندرويد وإصدار التطبيق) داخل الرسالة قبل الإرسال، وتقدر تحذفها. لا نرسل أي شي بدون ضغطك على «إرسال» بتطبيق البريد.", 12, p.muted, false);
+        TextView note = UiKit.text(this, "تظهر معلومات الجهاز (الموديل وإصدار أندرويد وإصدار التطبيق) داخل الرسالة قبل الإرسال.", 13.5f, p.muted, false);
         note.setLineSpacing(0, 1.25f);
         note.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
