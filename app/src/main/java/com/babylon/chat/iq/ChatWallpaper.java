@@ -6,19 +6,25 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
+import android.view.Gravity;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 
-/** Local chat wallpaper storage used by the chat UI. */
+/** Local chat wallpaper storage and presentation helpers. */
 public final class ChatWallpaper {
     private ChatWallpaper() {}
 
     private static final String FILE_NAME = "chat_wallpaper.jpg";
+    private static final String TEMP_FILE_NAME = "chat_wallpaper.tmp";
+    private static final int MAX_DECODE_SIDE = 2048;
 
     private static File file(Context context) {
         return new File(context.getFilesDir(), FILE_NAME);
@@ -36,26 +42,59 @@ public final class ChatWallpaper {
     public static Bitmap bitmap(Context context) {
         if (!has(context)) return null;
         try {
-            return BitmapFactory.decodeFile(file(context).getAbsolutePath());
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file(context).getAbsolutePath(), bounds);
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight);
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            return BitmapFactory.decodeFile(file(context).getAbsolutePath(), options);
         } catch (Throwable ignored) {
             return null;
         }
     }
 
+    /** Sampled decode keeps large camera photos from consuming excessive memory. */
+    private static int sampleSize(int width, int height) {
+        int sample = 1;
+        int largest = Math.max(width, height);
+        while (largest / (sample * 2) >= MAX_DECODE_SIDE) sample *= 2;
+        return sample;
+    }
+
     public static Drawable drawable(Context context, boolean dark) {
         Bitmap bitmap = bitmap(context);
         if (bitmap == null) return null;
-        return new BitmapDrawable(context.getResources(), bitmap);
+
+        BitmapDrawable image = new BitmapDrawable(context.getResources(), bitmap);
+        image.setGravity(Gravity.CENTER_CROP);
+        // A subtle veil keeps message bubbles and controls readable over bright or busy photos.
+        int veilAlpha = dark ? 58 : 20;
+        return new LayerDrawable(new Drawable[]{image, new ColorDrawable(Color.argb(veilAlpha, 0, 0, 0))});
     }
 
+    /** Returns an opaque average color for the system-bar background, rather than one corner pixel. */
     public static int barColor(Context context, boolean dark) {
         Bitmap bitmap = bitmap(context);
         if (bitmap == null) return dark ? 0xFF17212B : 0xFFFAF6F3;
         try {
-            int c = bitmap.getPixel(0, 0);
-            return (0xFF000000) | (c & 0x00FFFFFF);
+            long red = 0, green = 0, blue = 0;
+            int samples = 0;
+            for (int y = 0; y < 5; y++) {
+                for (int x = 0; x < 5; x++) {
+                    int color = bitmap.getPixel((bitmap.getWidth() - 1) * x / 4,
+                            (bitmap.getHeight() - 1) * y / 4);
+                    red += Color.red(color);
+                    green += Color.green(color);
+                    blue += Color.blue(color);
+                    samples++;
+                }
+            }
+            return Color.rgb((int) (red / samples), (int) (green / samples), (int) (blue / samples));
         } catch (Throwable ignored) {
             return dark ? 0xFF17212B : 0xFFFAF6F3;
+        } finally {
+            if (!bitmap.isRecycled()) bitmap.recycle();
         }
     }
 
@@ -63,6 +102,8 @@ public final class ChatWallpaper {
         try {
             File f = file(context);
             if (f.exists()) f.delete();
+            File tmp = new File(context.getFilesDir(), TEMP_FILE_NAME);
+            if (tmp.exists()) tmp.delete();
         } catch (Throwable ignored) {}
     }
 
@@ -76,31 +117,49 @@ public final class ChatWallpaper {
             return;
         }
 
+        Bitmap bitmap = null;
         try {
             ContentResolver resolver = activity.getContentResolver();
-            InputStream input = resolver.openInputStream(uri);
-            if (input == null) throw new IllegalArgumentException("Could not open wallpaper URI");
-
-            Bitmap bitmap;
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            InputStream boundsInput = resolver.openInputStream(uri);
+            if (boundsInput == null) throw new IllegalArgumentException("Could not open wallpaper URI");
             try {
-                bitmap = BitmapFactory.decodeStream(input);
+                BitmapFactory.decodeStream(boundsInput, null, bounds);
+            } finally {
+                boundsInput.close();
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IllegalArgumentException("Invalid wallpaper image");
+
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight);
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            InputStream input = resolver.openInputStream(uri);
+            if (input == null) throw new IllegalArgumentException("Could not reopen wallpaper URI");
+            try {
+                bitmap = BitmapFactory.decodeStream(input, null, options);
             } finally {
                 input.close();
             }
             if (bitmap == null) throw new IllegalArgumentException("Invalid wallpaper image");
 
             File output = file(activity);
-            FileOutputStream stream = new FileOutputStream(output);
+            File temporary = new File(activity.getFilesDir(), TEMP_FILE_NAME);
             boolean saved;
-            try {
+            try (FileOutputStream stream = new FileOutputStream(temporary)) {
                 saved = bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream);
                 stream.flush();
-            } finally {
-                stream.close();
+                stream.getFD().sync();
             }
-            if (callback != null) callback.accept(saved && has(activity));
+            if (!saved) throw new IllegalStateException("Could not encode wallpaper image");
+            if (output.exists() && !output.delete()) throw new IllegalStateException("Could not replace wallpaper");
+            if (!temporary.renameTo(output)) throw new IllegalStateException("Could not save wallpaper");
+            if (callback != null) callback.accept(has(activity));
         } catch (Throwable error) {
+            try { new File(activity.getFilesDir(), TEMP_FILE_NAME).delete(); } catch (Throwable ignored) {}
             if (callback != null) callback.accept(false);
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
         }
     }
 
