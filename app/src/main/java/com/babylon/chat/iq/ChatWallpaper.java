@@ -6,13 +6,17 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.ColorFilter;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.BitmapShader;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
-import android.view.Gravity;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -64,13 +68,53 @@ public final class ChatWallpaper {
 
     public static Drawable drawable(Context context, boolean dark) {
         Bitmap bitmap = bitmap(context);
-        if (bitmap == null) return null;
+        return bitmap == null ? null : new WallpaperDrawable(bitmap, dark);
+    }
 
-        BitmapDrawable image = new BitmapDrawable(context.getResources(), bitmap);
-        image.setGravity(Gravity.CENTER_CROP);
-        // A subtle veil keeps message bubbles and controls readable over bright or busy photos.
-        int veilAlpha = dark ? 58 : 20;
-        return new LayerDrawable(new Drawable[]{image, new ColorDrawable(Color.argb(veilAlpha, 0, 0, 0))});
+    /** Drawable deliberately has no intrinsic dimensions, so a tall photo cannot expand wrap-content previews. */
+    private static final class WallpaperDrawable extends Drawable {
+        private final Bitmap bitmap;
+        private final BitmapShader shader;
+        private final Paint imagePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Paint veilPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Matrix shaderMatrix = new Matrix();
+        private final int veilAlpha;
+
+        WallpaperDrawable(Bitmap bitmap, boolean dark) {
+            this.bitmap = bitmap;
+            this.shader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            this.imagePaint.setShader(shader);
+            this.veilAlpha = dark ? 58 : 20;
+            this.veilPaint.setColor(Color.BLACK);
+            this.veilPaint.setAlpha(veilAlpha);
+        }
+
+        @Override public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty() || bitmap.isRecycled()) return;
+            float scale = Math.max(bounds.width() / (float) bitmap.getWidth(),
+                    bounds.height() / (float) bitmap.getHeight());
+            float dx = bounds.left + (bounds.width() - bitmap.getWidth() * scale) / 2f;
+            float dy = bounds.top + (bounds.height() - bitmap.getHeight() * scale) / 2f;
+            shaderMatrix.setScale(scale, scale);
+            shaderMatrix.postTranslate(dx, dy);
+            shader.setLocalMatrix(shaderMatrix);
+            canvas.drawRect(bounds, imagePaint);
+            canvas.drawRect(bounds, veilPaint);
+        }
+
+        @Override public int getIntrinsicWidth() { return -1; }
+        @Override public int getIntrinsicHeight() { return -1; }
+        @Override public void setAlpha(int alpha) {
+            imagePaint.setAlpha(alpha);
+            veilPaint.setAlpha(veilAlpha * alpha / 255);
+            invalidateSelf();
+        }
+        @Override public void setColorFilter(ColorFilter colorFilter) {
+            imagePaint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 
     /** Returns an opaque average color for the system-bar background, rather than one corner pixel. */
