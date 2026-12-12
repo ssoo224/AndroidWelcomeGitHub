@@ -84,10 +84,10 @@ final class LocalDb {
             Context a = c.getApplicationContext();
             MediaFiles.init(a);
             if (db != null && uid != null && uid.equals(curUid)) return;
-            SQLiteDatabase old = db;
+            // لا تغلق قاعدة الحساب السابق هنا: قد توجد عمليات IO مؤجلة تخصه.
+            // كل عملية مؤجلة تحتفظ الآن بمقبض قاعدة الحساب الذي بدأت منه.
             db = new Helper(a, "babylon_" + safeName(uid) + ".db").getWritableDatabase();
             curUid = uid;
-            if (old != null) { try { old.close(); } catch (Throwable ignored) { } }
             LegacyStorage.migrateGhosts(a, uid);
         } catch (Throwable t) { db = null; }
     }
@@ -220,8 +220,9 @@ final class LocalDb {
             j.put("_t", t);
             final String s = j.toString();
             final long ft = t;
+            final SQLiteDatabase targetDb = db;
             run(() -> {
-                SQLiteDatabase d = db;
+                SQLiteDatabase d = targetDb;
                 if (d == null) return;
                 try {
                     ContentValues cv = new ContentValues();
@@ -255,8 +256,9 @@ final class LocalDb {
 
     static void putChats(final JSONArray a) {
         if (a == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             try {
                 d.beginTransaction();
@@ -295,8 +297,9 @@ final class LocalDb {
     /** يستبدل كل الجهات بالقائمة الواردة (تُستدعى عند وصول لقطة السيرفر). */
     static void putContacts(Map<String, String> src) {
         final HashMap<String, String> copy = new HashMap<>(src);
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             try {
                 d.beginTransaction();
@@ -316,7 +319,10 @@ final class LocalDb {
     // ------------------------------------------------------------------ رسائل كل محادثة
     /** هل خزن المحادثة «كامل» (يحوي كل رسائلها الظاهرة)؟ */
     static boolean isComplete(String chatId) {
-        SQLiteDatabase d = db;
+        return isComplete(db, chatId);
+    }
+
+    private static boolean isComplete(SQLiteDatabase d, String chatId) {
         if (d == null || chatId == null) return false;
         try (Cursor c = d.rawQuery("SELECT complete FROM chat_meta WHERE chat_id=?", new String[]{chatId})) {
             return c.moveToFirst() && c.getInt(0) != 0;
@@ -412,8 +418,9 @@ final class LocalDb {
      */
     static void putAllMessages(final String chatId, final List<JSONObject> all, final long syncedTs) {
         if (chatId == null || all == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             ArrayList<String> stale = new ArrayList<>();
             try {
@@ -465,12 +472,13 @@ final class LocalDb {
     /** force=true: يحفظ الرسائل حتى لو لم يُعلَّم الخزن «كاملاً» بعد (أثناء التنزيل الأول على مراحل). */
     static void upsertMessages(final String chatId, final List<JSONObject> add, final List<String> removed, final long syncedTs, final boolean force) {
         if (chatId == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             ArrayList<String> stale = new ArrayList<>();
             try {
-                if (!force && !isComplete(chatId)) return;
+                if (!force && !isComplete(d, chatId)) return;
                 d.beginTransaction();
                 try {
                     if (add != null) for (JSONObject o : add) {
@@ -501,8 +509,9 @@ final class LocalDb {
     /** يعلّم خزن المحادثة «كاملاً» بعد انتهاء التنزيل التدريجي للتاريخ في الخلفية. syncedTs = أحدث وقت أكّده السيرفر. */
     static void markComplete(final String chatId, final long syncedTs) {
         if (chatId == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             try {
                 long keep = 0L;
@@ -525,11 +534,12 @@ final class LocalDb {
      */
     static void mergeIncoming(final String chatId, final List<JSONObject> add, final List<String> otherIds, final MergeDone cb) {
         if (chatId == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             boolean ok = true;
             try {
-                if (d == null || !isComplete(chatId)) { if (cb != null) cb.done(false); return; }
+                if (d == null || !isComplete(d, chatId)) { if (cb != null) cb.done(false); return; }
                 HashSet<String> ids = new HashSet<>();
                 try (Cursor c = d.rawQuery("SELECT id FROM messages WHERE chat_id=? AND ghost=0", new String[]{chatId})) {
                     while (c.moveToNext()) ids.add(c.getString(0));
@@ -552,8 +562,9 @@ final class LocalDb {
     /** يحذف كل ما حُفظ محلياً لمحادثة (رسائلها العادية والوهمية وملفات وسائطها) عند حذفها. */
     static void removeChat(final String chatId) {
         if (chatId == null) return;
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             ArrayList<String> files = new ArrayList<>();
             try {
@@ -617,8 +628,9 @@ final class LocalDb {
 
     // ------------------------------------------------------------------ مسح (تسجيل الخروج)
     static void clearAll() {
+        final SQLiteDatabase targetDb = db;
         run(() -> {
-            SQLiteDatabase d = db;
+            SQLiteDatabase d = targetDb;
             if (d == null) return;
             ArrayList<String> files = new ArrayList<>();
             try {

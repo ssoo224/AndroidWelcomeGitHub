@@ -2455,7 +2455,7 @@ public class MassActivity extends Activity {
                     sp.edit().putString("coverId", cvId).apply();
                     applyCover(true, cvId);
                     if (userName.isEmpty()) userName = "Mohammed";
-                    if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
+                    // البايو الفارغ يبقى فارغاً؛ لا تضع نصاً افتراضياً في بيانات الحساب أو الكاش.
                     if (userGov.isEmpty()) userGov = "المثنى";
                     long created = j.optLong("createdAt", System.currentTimeMillis());
                     userJoin = new SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(new Date(created));
@@ -2507,7 +2507,7 @@ public class MassActivity extends Activity {
 
                             if (userName.isEmpty()) userName = "Mohammed";
                             try { buildStories(); } catch (Throwable ignored) { }   // حرف «قصتي» بعد وصول الاسم
-                                    if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
+                                    // البايو الفارغ يبقى فارغاً؛ لا تضع نصاً افتراضياً في بيانات الحساب أو الكاش.
                             if (userGov.isEmpty()) userGov = "المثنى";
                             if (createdAt == null) createdAt = System.currentTimeMillis();
 
