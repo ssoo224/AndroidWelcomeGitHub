@@ -20,11 +20,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # تثبيت Gradle مباشرة، فلا حاجة لوجود gradlew في المشروع
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.2
+
+      - name: Compute automatic version
+        id: version
+        run: |
+          code=$((24 + GITHUB_RUN_NUMBER))
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Debug versionCode: $code"
 
       - name: Verify google-services.json
         run: |
@@ -34,7 +40,12 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace --no-daemon --max-workers=2
+        run: |
+          gradle assembleDebug \
+            -Pvc=${{ steps.version.outputs.code }} \
+            --stacktrace \
+            --no-daemon \
+            --max-workers=2
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
