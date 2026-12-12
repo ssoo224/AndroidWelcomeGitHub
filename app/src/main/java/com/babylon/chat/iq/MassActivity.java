@@ -1736,18 +1736,11 @@ public class MassActivity extends Activity {
                         if (b == null) continue;
                         GradientDrawable g = new GradientDrawable();
                         g.setShape(GradientDrawable.OVAL);
-                        g.setColor(0x59000000);
+                        g.setColor(0x990B1020);
                         if ("otherBack".equals(id)) {
-                            GradientDrawable backBg = new GradientDrawable();
-                            backBg.setShape(GradientDrawable.OVAL);
-                            backBg.setColor(0x990B1020);
-                            backBg.setStroke(dp(1), 0x99FFFFFF);
-                            android.graphics.drawable.Drawable mask = new GradientDrawable();
-                            ((GradientDrawable) mask).setShape(GradientDrawable.OVAL);
-                            ((GradientDrawable) mask).setColor(0xFFFFFFFF);
+                            g.setStroke(dp(1), 0x99FFFFFF);
                             b.setBackground(new android.graphics.drawable.RippleDrawable(
-                                    android.content.res.ColorStateList.valueOf(0x55FFFFFF), backBg, mask));
-                            b.setElevation(dp(3));
+                                    android.content.res.ColorStateList.valueOf(0x55FFFFFF), g, null));
                             b.setContentDescription("رجوع");
                             b.setClickable(true);
                             b.setFocusable(true);
@@ -1762,17 +1755,11 @@ public class MassActivity extends Activity {
                         });
                         if (b.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-                            lp.width = dp(44); lp.height = dp(44);
-                            lp.gravity = Gravity.TOP | Gravity.START;
-                            lp.setMargins(dp(14), dp(14), dp(14), 0);
+                            lp.width = dp("otherBack".equals(id) ? 44 : 40);
+                            lp.height = dp("otherBack".equals(id) ? 44 : 40);
+                            lp.gravity = Gravity.TOP | ("otherBack".equals(id) ? Gravity.LEFT : Gravity.RIGHT);
+                            lp.setMargins(dp(12), dp(12), dp(12), 0);
                             b.setLayoutParams(lp);
-                            android.graphics.drawable.Drawable[] icons = ((TextView) b).getCompoundDrawablesRelative();
-                            if (icons[0] != null) {
-                                android.graphics.drawable.Drawable icon = icons[0].mutate();
-                                icon.setTint(0xFFFFFFFF);
-                                icon.setBounds(0, 0, dp(22), dp(22));
-                                ((TextView) b).setCompoundDrawablesRelative(icon, null, null, null);
-                            }
                         }
                     }
                     quick("pEdit", "ic_edit");
@@ -3561,58 +3548,52 @@ public class MassActivity extends Activity {
                 return "آخر ظهور " + new SimpleDateFormat("d MMMM", new Locale("ar", "IQ")).format(new Date(ts));
             }
 
-            // شارة توثيق ذهبية فخمة مع نبضة لمعان خفيفة
+            // شارة توثيق ذهبية مع إطار ولمعة خفيفة
             android.text.SpannableStringBuilder withVerified(String name) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
-                int sz = dp(22);
+                int sz = dp(21);
                 Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
                 android.graphics.Canvas c = new android.graphics.Canvas(bm);
-                android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                pt.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
-                        new int[]{0xFFFFF1B8, 0xFFE0B43E, 0xFF9B7018}, null,
+                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                p.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
+                        new int[]{0xFFFFE9A6, 0xFFE0B43C, 0xFF9B7018}, null,
                         android.graphics.Shader.TileMode.CLAMP));
-                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1), pt);
-                pt.setShader(null);
-                pt.setStyle(android.graphics.Paint.Style.STROKE);
-                pt.setStrokeWidth(dp(1));
-                pt.setColor(0xFFFFE9A0);
-                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1.5f), pt);
-                pt.setStyle(android.graphics.Paint.Style.FILL);
-                pt.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
-                        0x99FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
-                c.drawArc(dp(2), dp(2), sz - dp(2), sz - dp(2), 205, 135, true, pt);
-                android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                tp.setColor(0xFF30220A);
-                tp.setTextSize(dp(13));
-                tp.setFakeBoldText(true);
-                tp.setTextAlign(android.graphics.Paint.Align.CENTER);
-                android.graphics.Paint.FontMetrics fm = tp.getFontMetrics();
-                c.drawText("\\u2713", sz / 2f, sz / 2f - (fm.ascent + fm.descent) / 2f, tp);
+                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1), p);
+                p.setShader(null);
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(dp(1));
+                p.setColor(0xFFFFF1C2);
+                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1.5f), p);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                android.graphics.Paint check = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                check.setColor(0xFF30220A);
+                check.setTextSize(dp(13));
+                check.setFakeBoldText(true);
+                check.setTextAlign(android.graphics.Paint.Align.CENTER);
+                android.graphics.Paint.FontMetrics fm = check.getFontMetrics();
+                c.drawText("\u2713", sz / 2f, sz / 2f - (fm.ascent + fm.descent) / 2f, check);
 
-                android.graphics.drawable.BitmapDrawable bd =
+                android.graphics.drawable.BitmapDrawable badge =
                         new android.graphics.drawable.BitmapDrawable(act.getResources(), bm);
-                bd.setBounds(0, 0, sz, sz);
+                badge.setBounds(0, 0, sz, sz);
                 int badgeStart = sb.length();
-                sb.append("\\u2713");
-                sb.setSpan(new android.text.style.ImageSpan(bd,
+                sb.append(String.valueOf('\u2713'));
+                sb.setSpan(new android.text.style.ImageSpan(badge,
                         android.text.style.ImageSpan.ALIGN_BASELINE), badgeStart, badgeStart + 1,
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-                // حركة خفيفة لمعة/نبضة قصيرة، من دون تحريك الاسم كله
-                android.animation.ValueAnimator glow =
-                        android.animation.ValueAnimator.ofInt(185, 255);
-                glow.setDuration(900);
-                glow.setRepeatCount(2);
-                glow.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-                glow.addUpdateListener(a -> {
-                    bd.setAlpha((Integer) a.getAnimatedValue());
-                    bd.invalidateSelf();
+                android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofInt(210, 255);
+                pulse.setDuration(850);
+                pulse.setRepeatCount(2);
+                pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                pulse.addUpdateListener(a -> {
+                    badge.setAlpha((Integer) a.getAnimatedValue());
+                    badge.invalidateSelf();
+                    TextView host = tv("otherHeaderName");
+                    if (host != null) host.invalidate();
                 });
-                TextView badgeHost = tv("otherHeaderName");
-                if (badgeHost == null) badgeHost = tv("pHeaderName");
-                if (badgeHost == null) badgeHost = tv("sxName");
-                if (badgeHost != null) badgeHost.post(glow::start);
-                else glow.start();
+                TextView host = tv("otherHeaderName");
+                if (host != null) host.post(pulse::start);
                 return sb;
             }
 
