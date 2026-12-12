@@ -11,7 +11,7 @@ android {
         applicationId "com.babylon.chat.iq"
         minSdk 21
         targetSdk 34
-        versionCode (project.hasProperty('vc') ? project.property('vc').toInteger() : 10)   // الـCI يمرّر -Pvc تلقائياً عند نشر إصدار
+        versionCode (project.hasProperty('vc') ? project.property('vc').toInteger() : 23)   // الـCI يمرّر -Pvc تلقائياً عند نشر إصدار
         versionName "1.5"
     }
 
