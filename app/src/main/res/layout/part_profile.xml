@@ -445,15 +445,19 @@
 				android:tag="cover:#3B2A4A">
 				<TextView
 					android:id="@+id/otherBack"
-					android:layout_width="40dp"
-					android:layout_height="40dp"
-					android:gravity="center_horizontal|center_vertical"
+					android:layout_width="44dp"
+					android:layout_height="44dp"
+					android:gravity="center"
 					android:text=""
 					android:drawableStart="@drawable/ic_chevron_right_22"
 					android:textSize="24sp"
 					android:textColor="#FFFFFF"
 					android:tag="wh"
-					android:layout_margin="12dp" />
+					android:contentDescription="رجوع"
+					android:clickable="true"
+					android:focusable="true"
+					android:layout_gravity="top|start"
+					android:layout_margin="14dp" />
 				<TextView
 					android:id="@+id/otherMoreBtn"
 					android:layout_width="40dp"
