@@ -1736,17 +1736,8 @@ public class MassActivity extends Activity {
                         if (b == null) continue;
                         GradientDrawable g = new GradientDrawable();
                         g.setShape(GradientDrawable.OVAL);
-                        g.setColor(0x990B1020);
-                        if ("otherBack".equals(id)) {
-                            g.setStroke(dp(1), 0x99FFFFFF);
-                            b.setBackground(new android.graphics.drawable.RippleDrawable(
-                                    android.content.res.ColorStateList.valueOf(0x55FFFFFF), g, null));
-                            b.setContentDescription("رجوع");
-                            b.setClickable(true);
-                            b.setFocusable(true);
-                        } else {
-                            b.setBackground(null);
-                        }
+                        g.setColor(0x59000000);
+                        b.setBackground(null);   // الـ HTML: بلا دائرة خلف السهم والنقاط، أيقونة بيضاء فقط
                         b.setOnTouchListener((tv0, ev0) -> {
                             int a0 = ev0.getActionMasked();
                             if (a0 == android.view.MotionEvent.ACTION_DOWN) tv0.setAlpha(0.6f);
@@ -1755,11 +1746,8 @@ public class MassActivity extends Activity {
                         });
                         if (b.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
-                            lp.width = dp("otherBack".equals(id) ? 44 : 40);
-                            lp.height = dp("otherBack".equals(id) ? 44 : 40);
-                            lp.gravity = Gravity.TOP | ("otherBack".equals(id) ? Gravity.LEFT : Gravity.RIGHT);
+                            lp.width = dp(40); lp.height = dp(40);
                             lp.setMargins(dp(12), dp(12), dp(12), 0);
-                            b.setLayoutParams(lp);
                         }
                     }
                     quick("pEdit", "ic_edit");
@@ -3548,52 +3536,78 @@ public class MassActivity extends Activity {
                 return "آخر ظهور " + new SimpleDateFormat("d MMMM", new Locale("ar", "IQ")).format(new Date(ts));
             }
 
-            // شارة توثيق ذهبية مع إطار ولمعة خفيفة
+            // شارة توثيق ذهبية بشكل ختم مسنن وعلامة صح، مع نبضة لمعان خفيفة
             android.text.SpannableStringBuilder withVerified(String name) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
-                int sz = dp(21);
+                final int sz = dp(20);
+                final float cx = sz / 2f, cy = sz / 2f;
                 Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
                 android.graphics.Canvas c = new android.graphics.Canvas(bm);
-                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                p.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
-                        new int[]{0xFFFFE9A6, 0xFFE0B43C, 0xFF9B7018}, null,
-                        android.graphics.Shader.TileMode.CLAMP));
-                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1), p);
-                p.setShader(null);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(dp(1));
-                p.setColor(0xFFFFF1C2);
-                c.drawCircle(sz / 2f, sz / 2f, sz / 2f - dp(1.5f), p);
-                p.setStyle(android.graphics.Paint.Style.FILL);
-                android.graphics.Paint check = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                check.setColor(0xFF30220A);
-                check.setTextSize(dp(13));
-                check.setFakeBoldText(true);
-                check.setTextAlign(android.graphics.Paint.Align.CENTER);
-                android.graphics.Paint.FontMetrics fm = check.getFontMetrics();
-                c.drawText("\u2713", sz / 2f, sz / 2f - (fm.ascent + fm.descent) / 2f, check);
+                android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
-                android.graphics.drawable.BitmapDrawable badge =
+                // ختم توثيق بحواف متعرجة ناعمة، قريب من شارات التوثيق المعروفة
+                android.graphics.Path seal = new android.graphics.Path();
+                final int teeth = 12;
+                for (int i = 0; i < teeth * 2; i++) {
+                    double angle = -Math.PI / 2.0 + (Math.PI * i / teeth);
+                    float radius = (i % 2 == 0) ? sz * 0.475f : sz * 0.405f;
+                    float px = cx + (float) Math.cos(angle) * radius;
+                    float py = cy + (float) Math.sin(angle) * radius;
+                    if (i == 0) seal.moveTo(px, py); else seal.lineTo(px, py);
+                }
+                seal.close();
+                pt.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
+                        new int[]{0xFFFFE9A3, 0xFFE5BD55, 0xFFB88624, 0xFFFFD978},
+                        new float[]{0f, 0.38f, 0.72f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                c.drawPath(seal, pt);
+
+                // حد داخلي رقيق يعطي الشارة عمقاً من دون تكبيرها
+                pt.setShader(null);
+                pt.setStyle(android.graphics.Paint.Style.STROKE);
+                pt.setStrokeWidth(Math.max(1f, dp(0.8f)));
+                pt.setColor(0x99FFF1BD);
+                c.drawCircle(cx, cy, sz * 0.345f, pt);
+
+                // علامة الصح مرسومة كمسار لتجنب ظهور نص أو رموز Unicode بجانب الاسم
+                pt.setStyle(android.graphics.Paint.Style.STROKE);
+                pt.setStrokeWidth(dp(2.0f));
+                pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                pt.setColor(0xFF49330C);
+                android.graphics.Path check = new android.graphics.Path();
+                check.moveTo(sz * 0.29f, sz * 0.52f);
+                check.lineTo(sz * 0.44f, sz * 0.66f);
+                check.lineTo(sz * 0.73f, sz * 0.35f);
+                c.drawPath(check, pt);
+
+                android.graphics.drawable.BitmapDrawable bd =
                         new android.graphics.drawable.BitmapDrawable(act.getResources(), bm);
-                badge.setBounds(0, 0, sz, sz);
+                bd.setBounds(0, 0, sz, sz);
                 int badgeStart = sb.length();
-                sb.append(String.valueOf('\u2713'));
-                sb.setSpan(new android.text.style.ImageSpan(badge,
+                sb.append("\uFFFC");
+                sb.setSpan(new android.text.style.ImageSpan(bd,
                         android.text.style.ImageSpan.ALIGN_BASELINE), badgeStart, badgeStart + 1,
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-                android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofInt(210, 255);
-                pulse.setDuration(850);
-                pulse.setRepeatCount(2);
-                pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-                pulse.addUpdateListener(a -> {
-                    badge.setAlpha((Integer) a.getAnimatedValue());
-                    badge.invalidateSelf();
-                    TextView host = tv("otherHeaderName");
-                    if (host != null) host.invalidate();
-                });
+                // نبضة واحدة هادئة للشارة عند ظهورها؛ تتوقف تلقائياً لتجنب استهلاك البطارية
                 TextView host = tv("otherHeaderName");
-                if (host != null) host.post(pulse::start);
+                if (host == null) host = tv("pHeaderName");
+                if (host == null) host = tv("sxName");
+                if (host != null) {
+                    final TextView badgeHost = host;
+                    badgeHost.post(() -> {
+                        android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofInt(205, 255);
+                        pulse.setDuration(1100);
+                        pulse.setRepeatCount(1);
+                        pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+                        pulse.addUpdateListener(a -> {
+                            bd.setAlpha((Integer) a.getAnimatedValue());
+                            bd.invalidateSelf();
+                            badgeHost.invalidate();
+                        });
+                        pulse.start();
+                    });
+                }
                 return sb;
             }
 
