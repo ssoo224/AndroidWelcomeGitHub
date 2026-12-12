@@ -489,7 +489,7 @@ public class MassActivity extends Activity {
             boolean unreadOnly = false, muted = false, blocked = false;
             // --- الحظر وجهات الدردشة (مطابق للـ HTML) ---
             java.util.HashSet<String> myBlocks = new java.util.HashSet<>();
-            boolean blockedByThem = false, profileFromChat = false, otherVerified = false;
+            boolean blockedByThem = false, profileFromChat = false, otherVerified = false, otherDeleted = false;
             final java.util.HashMap<String, Boolean> blockedMeCache = new java.util.HashMap<>();   // uid → هل حظرني (للنقطة الخضراء في القائمة والملف)
             com.google.firebase.firestore.ListenerRegistration blocksReg, contactsReg;
             java.util.HashMap<String, String> contacts = new java.util.HashMap<>();
@@ -2455,7 +2455,7 @@ public class MassActivity extends Activity {
                     sp.edit().putString("coverId", cvId).apply();
                     applyCover(true, cvId);
                     if (userName.isEmpty()) userName = "Mohammed";
-                    // البايو الفارغ يبقى فارغاً؛ لا تضع نصاً افتراضياً في بيانات الحساب أو الكاش.
+                    if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
                     if (userGov.isEmpty()) userGov = "المثنى";
                     long created = j.optLong("createdAt", System.currentTimeMillis());
                     userJoin = new SimpleDateFormat("yyyy/MM/dd", Locale.getDefault()).format(new Date(created));
@@ -2507,7 +2507,7 @@ public class MassActivity extends Activity {
 
                             if (userName.isEmpty()) userName = "Mohammed";
                             try { buildStories(); } catch (Throwable ignored) { }   // حرف «قصتي» بعد وصول الاسم
-                                    // البايو الفارغ يبقى فارغاً؛ لا تضع نصاً افتراضياً في بيانات الحساب أو الكاش.
+                                    if (userBio.isEmpty()) userBio = "الشارع مالتي منو كال ملك عام";
                             if (userGov.isEmpty()) userGov = "المثنى";
                             if (createdAt == null) createdAt = System.currentTimeMillis();
 
@@ -3613,6 +3613,31 @@ public class MassActivity extends Activity {
 
             // ملء بيانات الشخص الآخر كما في openUserProfileDirect بالـ HTML
             void fillOther(com.google.firebase.firestore.DocumentSnapshot d) {
+                otherDeleted = Boolean.TRUE.equals(d.getBoolean("deleted"));
+                if (otherDeleted) {
+                    otherName = "حساب محذوف"; otherOrigName = otherName; otherUser = "";
+                    otherVerified = false;
+                    TextView oName = tv("otherHeaderName");
+                    if (oName != null) oName.setText("حساب محذوف");
+                    TextView oUser = tv("otherHeaderUser");
+                    if (oUser != null) oUser.setText("");
+                    TextView oAv = tv("otherAvatarText");
+                    if (oAv != null) {
+                        oAv.setBackground(Tk.chatAvatar(oAv, dark));
+                        oAv.setTextColor(dark ? 0xFF17212B : 0xFFFFFFFF);
+                        oAv.setText("×");
+                    }
+                    otherPhotoRaw = ""; otherPhotoBmp = null;
+                    peerPhotos.remove(otherUid); peerPhotoSig.remove(otherUid);
+                    otherRow("otherBioRow", "view662", "otherBioDisplay", "");
+                    otherRow("otherGovRow", "view664", "otherGovDisplay", "");
+                    otherRow("otherJoinRow", "view666", "otherJoinDisplay", "");
+                    TextView oSt = tv("otherHeaderStatus");
+                    if (oSt != null) setPfStatus(oSt, false, "هذا الحساب محذوف");
+                    View composer = v("messageInput");
+                    if (composer != null) composer.setEnabled(false);
+                    return;
+                }
                 String nm = firstNonEmpty(d.getString("name"), d.getString("displayName"), otherName);
                 String un = firstNonEmpty(d.getString("username"), otherUser);
                 otherName = nm; otherUser = un; otherOrigName = nm;
@@ -8594,6 +8619,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             void send() {
                 String t = txt("messageInput");
                 if (t.length() == 0) return;
+                if (otherDeleted) { toast("لا يمكن مراسلة حساب محذوف"); return; }
                 if (blocked) { toast("هذا المستخدم محظور"); return; }
                 if (currentChatId.isEmpty() || otherUid.isEmpty()) return;
 
@@ -8736,6 +8762,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             /** ملصق/GIF/صورة قادمة من لوحة المفاتيح: GIF وPNG وWebP الصغيرة تُرسل كما هي (تحافظ على الحركة والشفافية). */
             void sendKeyboardContent(final Uri uri, final String mime, final Runnable release) {
+                if (otherDeleted) { toast("لا يمكن إرسال ملفات إلى حساب محذوف"); if (release != null) release.run(); return; }
                 if (currentChatId.isEmpty() || otherUid.isEmpty() || blocked) { if (release != null) release.run(); return; }
                 new Thread(() -> {
                     try {
@@ -8773,6 +8800,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             }
 
             void sendMedia(String type, String base64Data, long duration, String mime) {
+                if (otherDeleted) { toast("لا يمكن إرسال ملفات إلى حساب محذوف"); return; }
                 if (currentChatId.isEmpty() || otherUid.isEmpty() || blocked) return;
                 Map<String, Object> msg = new HashMap<>();
                 msg.put("type", type);
@@ -8897,6 +8925,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             /** sendImage: أعلى دقة (الأصلية إلى Cloudinary)، وإن فشل الرفع: ضغط + إرسالها داخل الرسالة. تنتظر ثانيتين على الأقل كما في الـ HTML. */
             void sendChatImage(final MediaComposer.Req r) {
+                if (otherDeleted) { toast("لا يمكن إرسال ملفات إلى حساب محذوف"); return; }
                 if (currentChatId.isEmpty() || otherUid.isEmpty() || blocked) return;
                 final File file = r.cropped != null ? r.cropped : r.file;
                 if (file == null || !file.exists()) { toast("تعذر تجهيز الصورة"); return; }
@@ -8984,6 +9013,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
             /** sendChatVideo: رفع إلى Cloudinary مع «الحجم | المرفوع»، ثم رابط معدّل (قص/دقة) وانتظار جاهزيته، ثم الرسالة. */
             void sendChatVideo(final MediaComposer.Req r) {
+                if (otherDeleted) { toast("لا يمكن إرسال ملفات إلى حساب محذوف"); return; }
                 if (currentChatId.isEmpty() || otherUid.isEmpty() || blocked) return;
                 final File file = r.file;
                 if (file == null || !file.exists()) { toast("تعذر قراءة الملف من الجهاز، اختره مرة أخرى"); return; }
@@ -11606,13 +11636,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         toast("جارٍ إرسال الكود...");
                         EmailCode.post(act, "/api/send-code", bbBody, (bbHttp, bbJ) -> {
                             if (bbHttp != 200) { toast(EmailCode.errMsg(bbHttp, bbJ)); return; }
-                            EmailCode.showDialog(act, dark, "تأكيد حذف الحساب", "أرسلنا كوداً من 6 أرقام إلى\n" + bbMail + "\nبعد التأكيد يُحذف الحساب نهائياً.", false, bbBody, new EmailCode.Handler() {
+                            EmailCode.showDialog(act, dark, "تأكيد حذف الحساب", "أرسلنا كوداً من 6 أرقام إلى\n" + bbMail + "\nبعد التأكيد سيظهر حسابك للآخرين باسم «حساب محذوف»، وتبقى رسائلك القديمة ظاهرة دون صورتك أو معلوماتك الشخصية.", false, bbBody, new EmailCode.Handler() {
                                 @Override public void onCode(String code, String np, final EmailCode.Ctl ctl) {
                                     EmailCode.post(act, "/api/verify-code", EmailCode.jo("purpose", "delete", "idToken", bbTok, "code", code), (bbH2, bbJ2) -> {
                                         if (bbH2 == 200 && bbJ2.optBoolean("ok")) {
                                             ctl.ok();
                                             try { LocalDb.clearAll(); } catch (Throwable ignored) { }
-                                            logout();   // السيرفر حذف الحساب وبياناته؛ هنا ننظّف الجهاز ونعود لشاشة الدخول
+                                            logout();   // السيرفر عطّل الحساب وحوّل ملفه إلى «حساب محذوف»؛ ننظّف الجهاز ونعود للدخول
                                         } else {
                                             ctl.err(EmailCode.errMsg(bbH2, bbJ2));
                                         }

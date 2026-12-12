@@ -78,9 +78,53 @@ module.exports = async (req, res) => {
       }
       await admin.auth().updateUser(user.uid, { password: newPassword });
     } else if (purpose === 'delete') {
-      // نحذف وثيقة المستخدم وكل ما تحتها (صور، جلسات...) فيتحرر اسم المستخدم، ثم حساب الدخول فيتحرر الإيميل
-      await db.recursiveDelete(db.collection('users').doc(uid));
-      await admin.auth().deleteUser(uid);
+      // حذف ناعم: نحتفظ بوثيقة المستخدم كعلامة مرجعية حتى تبقى الرسائل القديمة
+      // مرتبطة بالـ UID نفسه، لكن من دون أي بيانات شخصية أو صورة.
+      const userRef = db.collection('users').doc(uid);
+      const userSnap = await userRef.get();
+      if (userSnap.exists) {
+        await userRef.set({
+          deleted: true,
+          deletedAt: Date.now(),
+          name: 'حساب محذوف',
+          displayName: 'حساب محذوف',
+          username: '',
+          email: admin.firestore.FieldValue.delete(),
+          bio: '',
+          photo: '',
+          avatarUrl: '',
+          cover: '',
+          gov: '',
+          governorate: '',
+          isVerified: false,
+          online: false,
+          hideAvatar: true,
+          hideLastSeen: true,
+          lastSeen: 0
+        });
+
+        // تنظيف البيانات الخاصة والصور/الجلسات الفرعية فقط؛ لا نلمس chats أو messages.
+        for (const sub of ['private', 'sessions', 'photos']) {
+          try { await db.recursiveDelete(userRef.collection(sub)); }
+          catch (e) { console.error('delete user subcollection ' + sub, e); }
+        }
+      }
+
+      // إلغاء توكنات الإشعارات ومعلومات الجهاز حتى لا تصل إشعارات للحساب المحذوف.
+      try {
+        const tokens = await db.collection('pushTokens').where('uid', '==', uid).get();
+        if (!tokens.empty) {
+          const batch = db.batch();
+          tokens.forEach(doc => batch.delete(doc.ref));
+          await batch.commit();
+        }
+      } catch (e) { console.error('delete push tokens', e); }
+      try { await db.collection('userDevices').doc(uid).delete(); } catch (e) { /* قد لا يوجد */ }
+
+      // تعطيل تسجيل الدخول نهائياً. لا نحذف وثيقة users حتى تتعرف المحادثات القديمة على الحساب المحذوف.
+      try { await admin.auth().revokeRefreshTokens(uid); } catch (e) { /* قد لا توجد جلسات */ }
+      try { await admin.auth().deleteUser(uid); }
+      catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
     }
     // login: لا شيء إضافي، نجاح الكود هو التأكيد
 
