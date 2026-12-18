@@ -111,7 +111,7 @@ public final class ProfileHero implements PullScrollView.Controller {
         // لا صور ← لا عدّاد وزر الرجوع ظاهر؛ توجد صور ← العدّاد ظاهر وزر الرجوع محذوف (ملف الشخص الآخر)
         boolean has = pIds != null && !pIds.isEmpty();
         countPill.setVisibility(has ? View.VISIBLE : View.GONE);
-        if (!own && backBtn != null) backBtn.setVisibility(has ? View.INVISIBLE : View.VISIBLE);
+        if (!own && backBtn != null) { backBtn.setVisibility(View.VISIBLE); backBtn.setAlpha(1f); }
     }
 
     /** صورة الفهرس i: الأول = صورة الملف الحالية، والباقي من الذاكرة المؤقتة أو بفك سريع. */

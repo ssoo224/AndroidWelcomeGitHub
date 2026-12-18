@@ -77,6 +77,7 @@ public final class ChatPreview {
         nameRow.addView(nameTv);
         ImageView badge = new ImageView(a);
         badge.setImageDrawable(new SearchPage.Seal());
+        SearchPage.Seal.live(badge);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(14), dp(14));
         bl.setMarginEnd(0); bl.setMarginStart(dp(4));
         nameRow.addView(badge, bl);

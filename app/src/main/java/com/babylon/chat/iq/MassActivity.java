@@ -1747,7 +1747,7 @@ public class MassActivity extends Activity {
                         if (b.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
                             lp.width = dp(40); lp.height = dp(40);
-                            lp.setMargins(dp(12), dp(12), dp(12), 0);
+                            lp.setMargins(dp(12), sbTop + dp(8), dp(12), 0);
                         }
                     }
                     quick("pEdit", "ic_edit");
@@ -5671,14 +5671,9 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                                         final com.google.firebase.firestore.EventListener<com.google.firebase.firestore.QuerySnapshot> onSnap) {
                 if (messagesListener != null) messagesListener.remove();
                 Query mq = db.collection("chats").document(chatId).collection("messages");
-                if (startTs > 0) {
-                    mq = mq.whereGreaterThanOrEqualTo("timestamp", startTs)
-                           .orderBy("timestamp", Query.Direction.ASCENDING);
-                } else {
-                    mq = mq.orderBy("timestamp", Query.Direction.ASCENDING)
-                           .limitToLast(LocalDb.RESYNC_WINDOW);
-                }
+                if (startTs > 0) mq = mq.whereGreaterThanOrEqualTo("timestamp", startTs);
                 messagesListener = mq
+                    .orderBy("timestamp", Query.Direction.ASCENDING)
                     .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE,
                         (sn, er) -> {
                             if (er != null) { msgListenFail(chatId, onSnap, er); return; }   // كان الخطأ يُتجاهل بصمت فتبقى المحادثة فارغة
@@ -5704,7 +5699,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     }
                 });
             }
-
 
             // ---- قراءة التاريخ المحلي الأقدم على صفحات (خيط خلفي) ثم رسمه فوق الظاهر دفعة لكل إطار
             long chatWinStart = -1L;      // بداية نافذة الاستماع الحالية (رسائل أقدم منها لا تصل من السيرفر ولا تُحذف بسببه)

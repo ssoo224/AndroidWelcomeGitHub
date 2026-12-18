@@ -334,7 +334,8 @@ final class GroupsKit {
         LinearLayout head = new LinearLayout(a); head.setGravity(Gravity.CENTER_VERTICAL); head.setBackground(round(t.card, t.u(20))); head.setPadding(t.u(14), 0, t.u(14), 0);
         Av av = new Av(a, 50 * t.s); av.setUser(uid); av.ring(t.gold, t.u(2), t.u(2), t.card); head.addView(av);
         LinearLayout tx = new LinearLayout(a); tx.setOrientation(LinearLayout.VERTICAL); tx.setPadding(t.u(12), 0, 0, 0);
-        TextView nm = tv(a, t, g.name + (uid.equals(me) ? "  (أنت)" : ""), 16, t.text, true); nm.setText(badged(g, nm.getText(), t.u(16), t.u(4))); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); tx.addView(nm);
+        TextView nm = tv(a, t, g.name + (uid.equals(me) ? "  (أنت)" : ""), 16, t.text, true); nm.setText(badged(g, nm.getText(), t.u(16), t.u(4)));
+        if (g != null && g.verified) SearchPage.Seal.live(nm); nm.setSingleLine(true); nm.setEllipsize(android.text.TextUtils.TruncateAt.END); tx.addView(nm);
         String tt = title(uid, d); String sub = (g.username.isEmpty() ? "" : "@" + g.username) + (tt.isEmpty() ? "" : (g.username.isEmpty() ? "" : " · ") + tt);
         if (!sub.isEmpty()) { TextView st = tv(a, t, sub, 12.5f, t.sub, false); st.setSingleLine(true); LinearLayout.LayoutParams sp = lp(-2, -2); sp.topMargin = t.u(2); tx.addView(st, sp); }
         head.addView(tx, lpw(0, -2, 1)); wrap.addView(head, lp(-1, t.u(64)));

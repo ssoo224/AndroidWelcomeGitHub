@@ -49,6 +49,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -538,7 +539,7 @@ final class SearchPage {
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setTextDirection(View.TEXT_DIRECTION_RTL);
         name.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-        name.setText(nameText(it));
+        name.setText(nameText(it)); if (it.verified) Seal.live(name);
         col.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -920,7 +921,7 @@ final class SearchPage {
             check.rLineTo(3.3f, 3.3f);
             check.rLineTo(6f, -6.8f);
             fill.setShader(new LinearGradient(0.65f, 0.65f, 23.35f, 23.35f,
-                    new int[]{0xFFF4D870, 0xFFDFB034, 0xFFBB880F, 0xFF805C08},
+                    new int[]{0xFFFFE680, 0xFFFFC72C, 0xFFF2A400, 0xFFC27C00},
                     new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP));
             hi.setShader(new RadialGradient(7.46f, 6.33f, 13.6f, 0xA6FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
             ring.setStyle(Paint.Style.STROKE);
@@ -936,20 +937,82 @@ final class SearchPage {
         @Override public void draw(Canvas c) {
             android.graphics.Rect b = getBounds();
             if (b.width() <= 0) return;
+            kick();
+            float t = android.os.SystemClock.uptimeMillis() % 72000L;
+            float pulse = 0.8f * (1f + 0.03f * (float) Math.sin(t * (2 * Math.PI / 1800.0)));
             c.save();
             c.translate(b.left, b.top);
             float s = b.width() / 24f;
             c.scale(s, s);
+            c.save();
+            c.scale(pulse, pulse, 12f, 12f);
             c.drawPath(body, fill);
             c.drawPath(body, hi);
             c.drawPath(body, ring);
             c.drawPath(check, chk);
+            c.restore();
+            sparkles(c, t);
             c.restore();
         }
 
         @Override public void setAlpha(int a) { }
         @Override public void setColorFilter(ColorFilter cf) { }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+
+        private static final Path STAR = new Path();
+        private static final Paint SP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private static final ArrayList<WeakReference<View>> LIVE = new ArrayList<>();
+        private static final Handler H = new Handler(Looper.getMainLooper());
+        private static boolean ticking;
+        private static final Runnable TICK = () -> {
+            boolean any = false;
+            for (int i = LIVE.size() - 1; i >= 0; i--) {
+                View v = LIVE.get(i).get();
+                if (v == null) { LIVE.remove(i); continue; }
+                if (v.isShown() && (!(v instanceof TextView) || hasSeal(((TextView) v).getText()))) { any = true; v.invalidate(); }
+            }
+            ticking = false;
+            if (any) kick();
+        };
+        private static void kick() { if (!ticking) { ticking = true; H.postDelayed(TICK, 40); } }
+        private static boolean hasSeal(CharSequence t) {
+            return t instanceof Spanned && ((Spanned) t).getSpans(0, t.length(), SealSpan.class).length > 0;
+        }
+        static void live(View v) {
+            if (v == null) return;
+            for (WeakReference<View> r : LIVE) if (r.get() == v) return;
+            LIVE.add(new WeakReference<>(v)); kick();
+        }
+        private static void star(Canvas c, float x, float y, float r, float rot, int a) {
+            if (r < 0.1f) return;
+            float k = r * 0.14f;
+            STAR.reset();
+            STAR.moveTo(0, -r); STAR.quadTo(k, -k, r, 0); STAR.quadTo(k, k, 0, r); STAR.quadTo(-k, k, -r, 0); STAR.quadTo(-k, -k, 0, -r);
+            SP.setStyle(Paint.Style.FILL); SP.setColor(0xFFFFFFFF); SP.setAlpha(a);
+            c.save(); c.translate(x, y); c.rotate(rot); c.drawPath(STAR, SP); c.restore();
+        }
+        private static void sparkles(Canvas c, float t) {
+            double a0 = t * (2 * Math.PI / 4800.0);
+            for (int k = 0; k < 3; k++) {
+                double a = a0 + k * 2.0944;
+                float p = 0.55f + 0.45f * (float) Math.sin(t * (2 * Math.PI / 1500.0) + k * 2.1);
+                star(c, 12f + 9.4f * (float) Math.cos(a), 12f + 9.4f * (float) Math.sin(a),
+                     (k == 0 ? 2.6f : 1.8f) * p, (float) Math.toDegrees(a) * 2f, (int) (110 + 145 * p));
+            }
+            float pp = 0.5f + 0.5f * (float) Math.sin(t * (2 * Math.PI / 1800.0));
+            double ap = -a0 + 1.0;
+            float px = 12f + 10.2f * (float) Math.cos(ap), py = 12f + 10.2f * (float) Math.sin(ap), pr = 0.6f + 0.8f * pp;
+            SP.setStyle(Paint.Style.STROKE); SP.setStrokeWidth(0.7f); SP.setStrokeCap(Paint.Cap.ROUND);
+            SP.setColor(0xFFFFFFFF); SP.setAlpha((int) (120 + 135 * pp));
+            c.drawLine(px - pr, py, px + pr, py, SP); c.drawLine(px, py - pr, px, py + pr, SP);
+            SP.setStyle(Paint.Style.FILL);
+            for (int k = 0; k < 2; k++) {
+                double ad = -a0 * (k + 1) + 3.3 + k * 2.2;
+                float q = 0.5f + 0.5f * (float) Math.sin(t * (2 * Math.PI / 1200.0) + k * 3f);
+                SP.setAlpha((int) (80 + 175 * q));
+                c.drawCircle(12f + 10.6f * (float) Math.cos(ad), 12f + 10.6f * (float) Math.sin(ad), 0.45f + 0.25f * q, SP);
+            }
+        }
     }
 
 
@@ -977,9 +1040,10 @@ final class SearchPage {
                                    int top, int y, int bottom, Paint paint) {
             Paint.FontMetrics m = paint.getFontMetrics();
             float cy = y + (m.ascent + m.descent) / 2f;
-            seal.setBounds(0, 0, size, size);
+            final int sz = size * 5 / 4;
+            seal.setBounds(0, 0, sz, sz);
             canvas.save();
-            canvas.translate(x, cy - size / 2f);
+            canvas.translate(x - (sz - size) / 2f, cy - sz / 2f);
             seal.draw(canvas);
             canvas.restore();
         }
