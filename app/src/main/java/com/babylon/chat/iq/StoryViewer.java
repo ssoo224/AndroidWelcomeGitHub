@@ -1358,6 +1358,8 @@ public final class StoryViewer {
                     applyBlur(false);
                     img.setAlpha(0.7f);
                     img.animate().alpha(1f).setDuration(180).start();
+                } else {
+                    applyBlur(false);
                 }
                 imgReady = true;   // حتى عند الفشل: لا تبقى القصة معلّقة
             });
