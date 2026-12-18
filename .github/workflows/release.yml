@@ -93,13 +93,14 @@ jobs:
             out/BabylonChat.apk
             out/update.json
 
-      - name: Sync latest rolling release
+      - name: Sync latest release to AndroidWelcomeGitHub
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN }}
+          TARGET_REPO: ssoo224/AndroidWelcomeGitHub
         run: |
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest out/BabylonChat.apk out/update.json --clobber
-            gh release edit latest --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
+          if gh release view latest -R "$TARGET_REPO" >/dev/null 2>&1; then
+            gh release upload latest out/BabylonChat.apk out/update.json -R "$TARGET_REPO" --clobber
+            gh release edit latest -R "$TARGET_REPO" --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
           else
-            gh release create latest out/BabylonChat.apk out/update.json --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
+            gh release create latest out/BabylonChat.apk out/update.json -R "$TARGET_REPO" --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
           fi
