@@ -72,6 +72,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class MassActivity extends Activity {
+    private ScrollDownFab sdFab;
 
     // خيوط مشتركة لفتح المحادثة (على مستوى الصنف الخارجي لأن UI صنف محلي لا يقبل حقولاً static)
     static final java.util.concurrent.ExecutorService CACHE_EXEC = java.util.concurrent.Executors.newSingleThreadExecutor();   // حفظ خزن الرسائل بالترتيب وخارج الخيط الرئيسي
@@ -3547,7 +3548,7 @@ public class MassActivity extends Activity {
             // شارة توثيق ذهبية بشكل ختم مسنن وعلامة صح، مع نبضة لمعان خفيفة
             android.text.SpannableStringBuilder withVerified(String name) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
-                sb.setSpan(new SearchPage.SealSpan(dp(18), dp(3)), name.length(), name.length() + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new SearchPage.SealSpan(dp(18), dp(7)), name.length(), name.length() + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 for (String id : new String[]{"otherHeaderName", "pHeaderName", "sxName"}) SearchPage.Seal.live(tv(id));
                 return sb;
             }
@@ -7426,6 +7427,18 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         if (selecting && selIds.size() == 1) MsgMenu.placePill(msgViewsById.get(firstSel()), selTopInset(), Math.max(navBottom, padBottom));
                     };
                     ms.getViewTreeObserver().addOnScrollChangedListener(selScrollL);
+                if (ms instanceof ScrollView) {
+                    final ScrollView msF = (ScrollView) ms;
+                    if (sdFab != null) sdFab.remove();
+                    sdFab = ScrollDownFab.install(MassActivity.this, msF, () -> {
+                        View c0 = msF.getChildAt(0);
+                        if (c0 != null) msF.smoothScrollTo(0, c0.getHeight());
+                    });
+                    final Runnable sdUpdate = () -> sdFab.setFar(!nearBottom(msF));
+                    msF.getViewTreeObserver().addOnScrollChangedListener(sdUpdate::run);
+                    if (msF.getChildAt(0) != null) msF.getChildAt(0).addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> sdUpdate.run());
+                    sdUpdate.run();
+                }
                 }
             }
 

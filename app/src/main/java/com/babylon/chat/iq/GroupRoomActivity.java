@@ -132,7 +132,13 @@ public class GroupRoomActivity extends Activity {
         // الرسائل
         list = new ListView(this); list.setDivider(null); list.setClipToPadding(false); list.setPadding(0, t.u(10), 0, t.u(10)); list.setSelector(android.R.color.transparent); list.setOverScrollMode(View.OVER_SCROLL_NEVER); list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
         adapter = new MsgAdapter(); list.setAdapter(adapter); Tk.handle("chatpat", list, null, t.dark); rootFrame.addView(list, new FrameLayout.LayoutParams(-1, -1));
-        list.setOnScrollListener(new AbsListView.OnScrollListener() { public void onScrollStateChanged(AbsListView v, int s) { } public void onScroll(AbsListView v, int f, int c, int tt2) { if (f == 0 && msgs.size() >= limit && !loadingOlder) { loadingOlder = true; limit += 50; listenMessages(); } } });
+        final ScrollDownFab sdFab = ScrollDownFab.install(GroupRoomActivity.this, list, () -> {
+            int n = list.getAdapter() == null ? 0 : list.getAdapter().getCount();
+            if (n == 0) return;
+            if (n - 1 - list.getLastVisiblePosition() > 15) list.setSelection(n - 1);
+            else list.smoothScrollToPosition(n - 1);
+        });
+        list.setOnScrollListener(new AbsListView.OnScrollListener() { public void onScrollStateChanged(AbsListView v, int s) { } public void onScroll(AbsListView v, int f, int c, int tt2) { if (sdFab != null) sdFab.setFar(tt2 > 0 && f + c < tt2 - 1); if (f == 0 && msgs.size() >= limit && !loadingOlder) { loadingOlder = true; limit += 50; listenMessages(); } } });
         list.setOnItemClickListener((pa, vw, pos, id) -> { if (pos >= 0 && pos < msgs.size() && !isTrue(msgs.get(pos).get("system"))) { DocumentSnapshot dd = msgs.get(pos); if (selecting) toggleSel(dd); else { View bb = bubById.get(dd.getId()); if (bb != null) msgMenu(dd, bb); } } });   // النقر على المساحة الفارغة = نقر على الرسالة (كالدردشة الخاصة)
         list.setOnItemLongClickListener((pa, vw, pos, id) -> { if (pos >= 0 && pos < msgs.size() && !isTrue(msgs.get(pos).get("system"))) { toggleSel(msgs.get(pos)); return true; } return false; });
         // الأسفل: نفس chatBottomBar في mass.xml (طبقة زجاجية، شريط رد rpBar، مدخل composer بأزرار 40dp)
