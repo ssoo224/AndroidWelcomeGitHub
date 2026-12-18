@@ -146,8 +146,8 @@ final class GroupsKit {
     static int colorOf(String uid) { return GCOLORS[(int) (fnv(uid) % GCOLORS.length)]; }
 
     // كتم المحادثة على الجهاز (babylon_muted_users)
-    static boolean isMuted(Context c, String chatId) { return c.getSharedPreferences("babylon_groups", 0).getStringSet("muted", new HashSet<String>()).contains(chatId); }
-    static void setMuted(Context c, String chatId, boolean on) { SharedPreferences sp = c.getSharedPreferences("babylon_groups", 0); Set<String> st = new HashSet<>(sp.getStringSet("muted", new HashSet<String>())); if (on) st.add(chatId); else st.remove(chatId); sp.edit().putStringSet("muted", st).apply(); }
+    static boolean isMuted(Context c, String chatId) { return AppSettings.prefs(c, "babylon_groups").getStringSet("muted", new HashSet<String>()).contains(chatId); }
+    static void setMuted(Context c, String chatId, boolean on) { SharedPreferences sp = AppSettings.prefs(c, "babylon_groups"); Set<String> st = new HashSet<>(sp.getStringSet("muted", new HashSet<String>())); if (on) st.add(chatId); else st.remove(chatId); sp.edit().putStringSet("muted", st).apply(); }
 
     // ---------- رسائل النظام ----------
     static String join(List<String> l, String sep) { StringBuilder b = new StringBuilder(); for (int i = 0; i < l.size(); i++) { if (i > 0) b.append(sep); b.append(l.get(i)); } return b.toString(); }

@@ -56,11 +56,38 @@ final class AppSettings {
         }
     }
 
+
+    private static volatile String activeUid = "guest";
+
+    static void setActiveUid(String uid) {
+        String clean = (uid == null) ? "" : uid.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+        String next = clean.isEmpty() ? "guest" : clean;
+        synchronized (LOCK) {
+            if (!next.equals(activeUid)) {
+                activeUid = next;
+                sections.clear();
+            }
+        }
+    }
+
+    private static boolean isDeviceScope(String name) {
+        return "babylon_boot".equals(name)
+                || "babylon_push".equals(name)
+                || "babylon_ban".equals(name)
+                || "crash_log".equals(name);
+    }
+
+    private static String scopedName(String name) {
+        if (name == null || name.isEmpty() || isDeviceScope(name)) return name;
+        return name + "#" + activeUid;
+    }
+
     static SharedPreferences prefs(Context c, String name) {
         init(c);
+        String key = scopedName(name);
         synchronized (LOCK) {
-            Section s = sections.get(name);
-            if (s == null) { s = new Section(name); sections.put(name, s); }
+            Section s = sections.get(key);
+            if (s == null) { s = new Section(key); sections.put(key, s); }
             return s;
         }
     }

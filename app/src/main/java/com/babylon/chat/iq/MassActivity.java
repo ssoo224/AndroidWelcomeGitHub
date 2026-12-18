@@ -229,7 +229,17 @@ public class MassActivity extends Activity {
                 if (heldBySplash) Handoff.failed();
                 return;
             }
-            myUid = currentUser.getUid();
+            String nextUid = currentUser.getUid();
+            if (nextUid != null && !nextUid.equals(myUid)) {
+                clrMem = null;
+                chatStateLoaded = false;
+                chatSel.clear();
+                chatIdByUid.clear();
+                chatClearedAll.clear();
+                Tk.chatPal = null;
+            }
+            myUid = nextUid;
+            AppSettings.setActiveUid(myUid);
             try { LocalDb.init(this, myUid); } catch (Throwable ignored) { }
             try { Notifier.register(getApplicationContext(), myUid); } catch (Throwable ignored) { }   // توكن FCM لإشعارات الرسائل
             try {   // أندرويد 13+: إن لم يُمنح إذن الإشعارات (مستخدم قديم لم يُسأل) نطلبه مرة واحدة
@@ -3541,75 +3551,8 @@ public class MassActivity extends Activity {
             // شارة توثيق ذهبية بشكل ختم مسنن وعلامة صح، مع نبضة لمعان خفيفة
             android.text.SpannableStringBuilder withVerified(String name) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
-                final int sz = dp(20);
-                final float cx = sz / 2f, cy = sz / 2f;
-                Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-                android.graphics.Canvas c = new android.graphics.Canvas(bm);
-                android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-                // ختم توثيق بحواف متعرجة ناعمة، قريب من شارات التوثيق المعروفة
-                android.graphics.Path seal = new android.graphics.Path();
-                final int teeth = 12;
-                for (int i = 0; i < teeth * 2; i++) {
-                    double angle = -Math.PI / 2.0 + (Math.PI * i / teeth);
-                    float radius = (i % 2 == 0) ? sz * 0.475f : sz * 0.405f;
-                    float px = cx + (float) Math.cos(angle) * radius;
-                    float py = cy + (float) Math.sin(angle) * radius;
-                    if (i == 0) seal.moveTo(px, py); else seal.lineTo(px, py);
-                }
-                seal.close();
-                pt.setShader(new android.graphics.LinearGradient(0, 0, sz, sz,
-                        new int[]{0xFFFFE9A3, 0xFFE5BD55, 0xFFB88624, 0xFFFFD978},
-                        new float[]{0f, 0.38f, 0.72f, 1f}, android.graphics.Shader.TileMode.CLAMP));
-                c.drawPath(seal, pt);
-
-                // حد داخلي رقيق يعطي الشارة عمقاً من دون تكبيرها
-                pt.setShader(null);
-                pt.setStyle(android.graphics.Paint.Style.STROKE);
-                pt.setStrokeWidth(Math.max(1f, dp(0.8f)));
-                pt.setColor(0x99FFF1BD);
-                c.drawCircle(cx, cy, sz * 0.345f, pt);
-
-                // علامة الصح مرسومة كمسار لتجنب ظهور نص أو رموز Unicode بجانب الاسم
-                pt.setStyle(android.graphics.Paint.Style.STROKE);
-                pt.setStrokeWidth(dp(2.0f));
-                pt.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-                pt.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-                pt.setColor(0xFF49330C);
-                android.graphics.Path check = new android.graphics.Path();
-                check.moveTo(sz * 0.29f, sz * 0.52f);
-                check.lineTo(sz * 0.44f, sz * 0.66f);
-                check.lineTo(sz * 0.73f, sz * 0.35f);
-                c.drawPath(check, pt);
-
-                android.graphics.drawable.BitmapDrawable bd =
-                        new android.graphics.drawable.BitmapDrawable(act.getResources(), bm);
-                bd.setBounds(0, 0, sz, sz);
-                int badgeStart = sb.length();
-                sb.append("\uFFFC");
-                sb.setSpan(new android.text.style.ImageSpan(bd,
-                        android.text.style.ImageSpan.ALIGN_BASELINE), badgeStart, badgeStart + 1,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-                // نبضة واحدة هادئة للشارة عند ظهورها؛ تتوقف تلقائياً لتجنب استهلاك البطارية
-                TextView host = tv("otherHeaderName");
-                if (host == null) host = tv("pHeaderName");
-                if (host == null) host = tv("sxName");
-                if (host != null) {
-                    final TextView badgeHost = host;
-                    badgeHost.post(() -> {
-                        android.animation.ValueAnimator pulse = android.animation.ValueAnimator.ofInt(205, 255);
-                        pulse.setDuration(1100);
-                        pulse.setRepeatCount(1);
-                        pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-                        pulse.addUpdateListener(a -> {
-                            bd.setAlpha((Integer) a.getAnimatedValue());
-                            bd.invalidateSelf();
-                            badgeHost.invalidate();
-                        });
-                        pulse.start();
-                    });
-                }
+                sb.setSpan(new SearchPage.SealSpan(dp(18), dp(3)), name.length(), name.length() + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                for (String id : new String[]{"otherHeaderName", "pHeaderName", "sxName"}) SearchPage.Seal.live(tv(id));
                 return sb;
             }
 
@@ -11444,6 +11387,8 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 try { Notifier.unregister(act, myUid); Notifier.setOpenChat(""); } catch (Throwable ignored) { }   // لا إشعارات للحساب بعد الخروج
                 try { if (sessWatch != null) { sessWatch.remove(); sessWatch = null; } } catch (Throwable ignored) { }
                 try { Sessions.removeSelf(act, myUid); } catch (Throwable ignored) { }   // جلسة هذا الجهاز تُحذف عند الخروج
+                Tk.chatPal = null;
+                AppSettings.setActiveUid("guest");
                 mAuth.signOut();
                 sp.edit().putBoolean("logged", false).apply();
                 Intent out = new Intent(act, Main2Activity.class);

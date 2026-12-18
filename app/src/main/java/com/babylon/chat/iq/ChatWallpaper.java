@@ -17,6 +17,7 @@ import android.graphics.Shader;
 import android.graphics.BitmapShader;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import com.google.firebase.auth.FirebaseAuth;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -30,8 +31,29 @@ public final class ChatWallpaper {
     private static final String TEMP_FILE_NAME = "chat_wallpaper.tmp";
     private static final int MAX_DECODE_SIDE = 2048;
 
+    private static String uidScope() {
+        try {
+            String uid = FirebaseAuth.getInstance().getUid();
+            if (uid == null) return "guest";
+            String clean = uid.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+            return clean.isEmpty() ? "guest" : clean;
+        } catch (Throwable ignored) {
+            return "guest";
+        }
+    }
+
+    private static File dir(Context context) {
+        File d = new File(new File(context.getFilesDir(), "wallpapers"), uidScope());
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
     private static File file(Context context) {
-        return new File(context.getFilesDir(), FILE_NAME);
+        return new File(dir(context), FILE_NAME);
+    }
+
+    private static File tempFile(Context context) {
+        return new File(dir(context), TEMP_FILE_NAME);
     }
 
     public static boolean has(Context context) {
@@ -146,7 +168,7 @@ public final class ChatWallpaper {
         try {
             File f = file(context);
             if (f.exists()) f.delete();
-            File tmp = new File(context.getFilesDir(), TEMP_FILE_NAME);
+            File tmp = tempFile(context);
             if (tmp.exists()) tmp.delete();
         } catch (Throwable ignored) {}
     }
@@ -188,7 +210,7 @@ public final class ChatWallpaper {
             if (bitmap == null) throw new IllegalArgumentException("Invalid wallpaper image");
 
             File output = file(activity);
-            File temporary = new File(activity.getFilesDir(), TEMP_FILE_NAME);
+            File temporary = tempFile(activity);
             boolean saved;
             try (FileOutputStream stream = new FileOutputStream(temporary)) {
                 saved = bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream);
@@ -200,7 +222,7 @@ public final class ChatWallpaper {
             if (!temporary.renameTo(output)) throw new IllegalStateException("Could not save wallpaper");
             if (callback != null) callback.accept(has(activity));
         } catch (Throwable error) {
-            try { new File(activity.getFilesDir(), TEMP_FILE_NAME).delete(); } catch (Throwable ignored) {}
+            try { tempFile(activity).delete(); } catch (Throwable ignored) {}
             if (callback != null) callback.accept(false);
         } finally {
             if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
