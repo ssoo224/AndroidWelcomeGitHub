@@ -971,7 +971,7 @@ public final class StoryViewer {
                     handler.postDelayed(open, 3000);   // احتياط إن لم تصل إشعارات التخزين المؤقت
                 });
                 vid.setOnCompletionListener(mp -> { if (token == loadToken) videoEnded = true; });
-                vid.setOnErrorListener((mp, what, extra) -> { if (token == loadToken) { vid.setVisibility(View.INVISIBLE); dur = SDUR; videoReady = false; videoEnded = false; s.videoUrl = ""; applyBlur(false); imgReady = true; } return true; });
+                vid.setOnErrorListener((mp, what, extra) -> { if (token == loadToken) { vid.setVisibility(View.INVISIBLE); dur = SDUR; videoReady = false; videoEnded = false; s.videoUrl = ""; applyBlur(false); imgReady = true; if (!s.imageUrl.isEmpty()) loadImage(s.imageUrl, token); android.widget.Toast.makeText(StoryViewer.this, "تعذر تشغيل الفيديو (" + what + ")", android.widget.Toast.LENGTH_SHORT).show(); } return true; });
                 vid.setVideoURI(Uri.parse(s.videoUrl));
             } catch (Throwable ignored) { }
         } else {
