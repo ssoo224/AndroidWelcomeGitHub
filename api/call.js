@@ -80,7 +80,13 @@ module.exports = async (req, res) => {
       if (!tu.exists) return fail(res, 404, 'المستخدم غير موجود');
 
       // مشغول: عنده رنّة جارية الآن
-      const ringing = await db.collection('calls').where('to', '==', to).where('status', '==', 'ringing').get();
+      const ringing = await db.collection('calls')
+  .where('to', '==', to)
+  .where('status', '==', 'ringing')
+  .where('createdAt', '>', now - (RING_MS + GRACE_MS))
+  .limit(1)
+  .get();
+
       const busy = ringing.docs.some((d) => now - (d.get('createdAt') || 0) < RING_MS + GRACE_MS);
       if (busy) return res.status(200).json({ ok: true, busy: true });
 

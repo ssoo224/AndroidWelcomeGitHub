@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
       const text = String(bd.get('text') || '').trim().slice(0, 1200);
       if (!text) return res.status(200).json({ ok: true });
       // لكل الأجهزة المسجّلة (ومنها أجهزتك أنت حتى تتأكد أنها وصلت)
-      const all = (await db.collection('pushTokens').get()).docs
+const all = (await db.collection('pushTokens').select('token', 'uid').get()).docs;
         .map((d) => ({ id: d.id, token: d.get('token'), uid: d.get('uid') }));
       const r = all.length ? await sendPush(all, { type: 'bc', text, ts: String(ts) }) : { ok: 0, fail: 0, err: '' };
       console.log('broadcast', id, { devices: all.length, ok: r.ok, fail: r.fail, err: r.err });
