@@ -55,12 +55,17 @@ final class ScrollDownFab extends View {
     void setFar(boolean far) { want = far; sync(); }
 
     private void sync() {
-        boolean s = want && anchor.isShown();
-        if (s == showing) return;
+        boolean s = want && anchor != null && anchor.isShown();
+        if (s == showing && ((s && getVisibility() == VISIBLE) || (!s && getVisibility() == GONE))) return;
         showing = s;
         animate().cancel();
-        if (s) { setVisibility(VISIBLE); animate().alpha(1f).setDuration(160).start(); }
-        else animate().alpha(0f).setDuration(140).withEndAction(() -> { if (!showing) setVisibility(GONE); }).start();
+        if (s) {
+            bringToFront();
+            setVisibility(VISIBLE);
+            animate().alpha(1f).setDuration(160).start();
+        } else {
+            animate().alpha(0f).setDuration(140).withEndAction(() -> { if (!showing) setVisibility(GONE); }).start();
+        }
     }
 
     private void place() {
