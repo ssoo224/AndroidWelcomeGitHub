@@ -1747,7 +1747,9 @@ public class MassActivity extends Activity {
                         if (b.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) b.getLayoutParams();
                             lp.width = dp(40); lp.height = dp(40);
-                            lp.setMargins(dp(12), sbTop + dp(8), dp(12), 0);
+                            int pt = b.getParent() instanceof View ? ((View) b.getParent()).getPaddingTop() : 0;
+                int tm = Math.max(dp(4), sbTop + dp(6) - pt);
+                if (lp.topMargin != tm) { lp.setMargins(dp(12), tm, dp(12), 0); b.setLayoutParams(lp); }
                         }
                     }
                     quick("pEdit", "ic_edit");

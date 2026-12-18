@@ -939,7 +939,7 @@ final class SearchPage {
             if (b.width() <= 0) return;
             kick();
             float t = android.os.SystemClock.uptimeMillis() % 72000L;
-            float pulse = 0.8f * (1f + 0.03f * (float) Math.sin(t * (2 * Math.PI / 1800.0)));
+            float pulse = 0.8f;   // الختم ثابت كما في الفيديو
             c.save();
             c.translate(b.left, b.top);
             float s = b.width() / 24f;
@@ -958,8 +958,6 @@ final class SearchPage {
         @Override public void setAlpha(int a) { }
         @Override public void setColorFilter(ColorFilter cf) { }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-
-        private static final Path STAR = new Path();
         private static final Paint SP = new Paint(Paint.ANTI_ALIAS_FLAG);
         private static final ArrayList<WeakReference<View>> LIVE = new ArrayList<>();
         private static final Handler H = new Handler(Looper.getMainLooper());
@@ -983,22 +981,26 @@ final class SearchPage {
             for (WeakReference<View> r : LIVE) if (r.get() == v) return;
             LIVE.add(new WeakReference<>(v)); kick();
         }
-        private static void star(Canvas c, float x, float y, float r, float rot, int a) {
-            if (r < 0.1f) return;
-            float k = r * 0.14f;
-            STAR.reset();
-            STAR.moveTo(0, -r); STAR.quadTo(k, -k, r, 0); STAR.quadTo(k, k, 0, r); STAR.quadTo(-k, k, -r, 0); STAR.quadTo(-k, -k, 0, -r);
-            SP.setStyle(Paint.Style.FILL); SP.setColor(0xFFFFFFFF); SP.setAlpha(a);
-            c.save(); c.translate(x, y); c.rotate(rot); c.drawPath(STAR, SP); c.restore();
-        }
         private static void sparkles(Canvas c, float t) {
-            double a0 = t * (2 * Math.PI / 4800.0);
-            for (int k = 0; k < 3; k++) {
-                double a = a0 + k * 2.0944;
-                float p = 0.55f + 0.45f * (float) Math.sin(t * (2 * Math.PI / 1500.0) + k * 2.1);
-                star(c, 12f + 9.4f * (float) Math.cos(a), 12f + 9.4f * (float) Math.sin(a),
-                     (k == 0 ? 2.6f : 1.8f) * p, (float) Math.toDegrees(a) * 2f, (int) (110 + 145 * p));
+            final float D = 1500f;
+            int k = (int) (t / D) % 3;
+            float u = (t % D) / D;
+            final float[][] P = {{3.2f, 3.2f}, {20.8f, 3.2f}, {2.6f, 12f}};
+            float x = P[k][0], y = P[k][1];
+            SP.setColor(0xFFFFFFFF); SP.setStyle(Paint.Style.FILL); SP.setAlpha(255);
+            if (u < 0.17f) {
+                c.drawCircle(x, y, 0.9f * (u / 0.17f), SP);
+            } else if (u < 0.66f) {
+                float g = Math.min(1f, (u - 0.17f) / 0.33f), arm = 0.8f + 1.4f * g;
+                SP.setStyle(Paint.Style.STROKE); SP.setStrokeWidth(0.95f + 0.45f * g); SP.setStrokeCap(Paint.Cap.ROUND);
+                c.drawLine(x - arm, y, x + arm, y, SP); c.drawLine(x, y - arm, x, y + arm, SP);
+            } else if (u < 0.84f) {
+                float g = (u - 0.66f) / 0.18f, r = 1f + 1.5f * g, d = 0.55f * (1f - 0.5f * g);
+                SP.setAlpha((int) (255 * (1f - g)));
+                c.drawCircle(x - r, y, d, SP); c.drawCircle(x + r, y, d, SP);
+                c.drawCircle(x, y - r, d, SP); c.drawCircle(x, y + r, d, SP);
             }
+        }
             float pp = 0.5f + 0.5f * (float) Math.sin(t * (2 * Math.PI / 1800.0));
             double ap = -a0 + 1.0;
             float px = 12f + 10.2f * (float) Math.cos(ap), py = 12f + 10.2f * (float) Math.sin(ap), pr = 0.6f + 0.8f * pp;
