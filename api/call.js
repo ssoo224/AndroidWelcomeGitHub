@@ -15,12 +15,16 @@ function creds(channel, uid) {
   const token = RtcTokenBuilder.buildTokenWithUid(appId, cert, channel, uid, RtcRole.PUBLISHER, TOKEN_TTL_S, TOKEN_TTL_S);
   return { appId, channel, token, uid };
 }
-
 async function nameOf(uid) {
   return cached('nm:' + uid, 600000, async () => {
     const d = await db.collection('users').doc(uid).get();
     return String(d.get('name') || d.get('username') || '').trim().slice(0, 60);
   });
+}
+
+async function nameOf(uid) {
+  const d = await db.collection('users').doc(uid).get();
+  return String(d.get('name') || d.get('username') || '').trim().slice(0, 60);
 }
 
 async function pushTo(uid, data) {
@@ -83,11 +87,11 @@ module.exports = async (req, res) => {
 
       // مشغول: عنده رنّة جارية الآن
       const ringing = await db.collection('calls')
-        .where('to', '==', to)
-        .where('status', '==', 'ringing')
-        .where('createdAt', '>', now - (RING_MS + GRACE_MS))
-        .limit(1)
-        .get();
+  .where('to', '==', to)
+  .where('status', '==', 'ringing')
+  .where('createdAt', '>', now - (RING_MS + GRACE_MS))
+  .limit(1)
+  .get();
 
       const busy = ringing.docs.some((d) => now - (d.get('createdAt') || 0) < RING_MS + GRACE_MS);
       if (busy) return res.status(200).json({ ok: true, busy: true });

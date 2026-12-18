@@ -82,7 +82,7 @@ jobs:
           print(json.dumps(info, ensure_ascii=False, indent=2))
           PY
 
-      - name: Publish release
+      - name: Publish versioned release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.code }}
@@ -92,3 +92,14 @@ jobs:
           files: |
             out/BabylonChat.apk
             out/update.json
+
+      - name: Sync latest rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest out/BabylonChat.apk out/update.json --clobber
+            gh release edit latest --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
+          else
+            gh release create latest out/BabylonChat.apk out/update.json --title "Latest (${{ steps.v.outputs.name }})" --notes "Latest build: v${{ steps.v.outputs.code }}"
+          fi
