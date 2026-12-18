@@ -10,6 +10,16 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
+const _c = new Map();
+async function cached(key, ttlMs, fn) {
+  const h = _c.get(key);
+  if (h && h.exp > Date.now()) return h.v;
+  const v = await fn();
+  if (_c.size > 500) _c.clear();
+  _c.set(key, { v, exp: Date.now() + ttlMs });
+  return v;
+}
+
 const mailer = nodemailer.createTransport({
   service: 'gmail',
   auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
@@ -89,6 +99,10 @@ const DEV_EMAILS = (process.env.DEV_EMAILS || 'hamodeygame45@gmail.com,anldheb42
 
 // توكنات إشعارات (FCM) لمجموعة مستخدمين: pushTokens/{hash} = { uid, token }
 async function tokensOf(uids) {
+  if (uids.length === 1) return cached('tok:' + uids[0], 120000, () => tokensOfRaw(uids));
+  return tokensOfRaw(uids);
+}
+async function tokensOfRaw(uids) {
   const out = [];
   for (let i = 0; i < uids.length; i += 30) {
     const snap = await db.collection('pushTokens').where('uid', 'in', uids.slice(i, i + 30)).get();
@@ -139,7 +153,8 @@ const emailKey = (e) => crypto.createHash('sha256').update(normEmail(e)).digest(
 const untilText = (until) => (until ? 'حتى ' + new Date(until).toISOString().slice(0, 10) : 'بشكل دائم');
 
 // يعيد { until, reason } إن كان محظوراً الآن، وإلا null (الحظر المنتهي يُهمل)
-async function ipBan(ip) {
+const ipBan = (ip) => (ip ? cached('ip:' + ipKey(ip), 60000, () => ipBanRaw(ip)) : null);
+async function ipBanRaw(ip) {
   if (!ip) return null;
   const d = await db.collection('bannedIps').doc(ipKey(ip)).get();
   if (!d.exists) return null;
@@ -147,7 +162,8 @@ async function ipBan(ip) {
   if (until && until < Date.now()) return null;
   return { until, reason: d.get('reason') || '' };
 }
-async function emailBan(email) {
+const emailBan = (email) => (email ? cached('em:' + emailKey(email), 60000, () => emailBanRaw(email)) : null);
+async function emailBanRaw(email) {
   if (!email) return null;
   const d = await db.collection('bannedEmails').doc(emailKey(email)).get();
   if (!d.exists) return null;
@@ -177,5 +193,5 @@ async function wipeAccount(uid) {
   try { await admin.auth().deleteUser(uid); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
 }
 
-module.exports = { admin, db, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush,
+module.exports = { admin, db, cached, mailer, crypto, normEmail, docId, hashCode, PURPOSES, emailHtml, readBody, DEV_EMAILS, tokensOf, sendPush,
   getIp, ipKey, emailKey, untilText, ipBan, emailBan, isDevToken, wipeAccount };
