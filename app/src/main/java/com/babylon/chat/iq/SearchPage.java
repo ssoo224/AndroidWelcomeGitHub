@@ -42,6 +42,7 @@ import android.widget.TextView;
 
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
 import java.io.ByteArrayOutputStream;
@@ -132,6 +133,10 @@ final class SearchPage {
     private int token = 0;
     private St state = St.IDLE;
     private final List<Item> found = new ArrayList<>();
+    private static final int PAGE = 20;
+    private Query baseQ;
+    private DocumentSnapshot lastDoc;
+    private boolean hasMore;
     private String hintText = "اكتب 3 أحرف على الأقل";
     private int hintKind = HINT_IDLE;
 
@@ -268,28 +273,53 @@ final class SearchPage {
         results.addView(loadingCard());
 
         final String fq = q;
-        FirebaseFirestore.getInstance().collection("users")
-                .orderBy("username").startAt(fq).endAt(fq + "")
-                .get().addOnCompleteListener(task -> {
-                    if (tok != token) return;
-                    if (!task.isSuccessful() || task.getResult() == null) {
-                        state = St.ERROR;
-                        results.removeAllViews();
-                        results.addView(stateCard(false, "تعذر البحث", "تحقق من الاتصال"));
-                        setHint("تعذر البحث", HINT_ERROR);
-                        return;
-                    }
-                    String me = host.myUid();
-                    found.clear();
-                    for (QueryDocumentSnapshot d : task.getResult()) {
-                        if (d.getId().equals(me)) continue;
-                        found.add(toItem(d));
-                    }
-                    state = found.isEmpty() ? St.EMPTY : St.RESULTS;
-                    renderCurrent();
-                    setHint(found.isEmpty() ? "لا نتائج" : found.size() + " نتيجة", HINT_IDLE);
-                    if (scroll != null) scroll.scrollTo(0, 0);
-                });
+        lastDoc = null;
+        hasMore = false;
+        baseQ = FirebaseFirestore.getInstance().collection("users")
+                .orderBy("username").startAt(fq).endAt(fq + "");
+        baseQ.limit(PAGE).get().addOnCompleteListener(task -> {
+            if (tok != token) return;
+            if (!task.isSuccessful() || task.getResult() == null) {
+                state = St.ERROR;
+                results.removeAllViews();
+                results.addView(stateCard(false, "تعذر البحث", "تحقق من الاتصال"));
+                setHint("تعذر البحث", HINT_ERROR);
+                return;
+            }
+            String me = host.myUid();
+            found.clear();
+            for (QueryDocumentSnapshot d : task.getResult()) {
+                if (d.getId().equals(me)) continue;
+                found.add(toItem(d));
+            }
+            hasMore = task.getResult().size() >= PAGE;
+            if (!task.getResult().isEmpty()) {
+                lastDoc = task.getResult().getDocuments().get(task.getResult().size() - 1);
+            }
+            state = found.isEmpty() ? St.EMPTY : St.RESULTS;
+            renderCurrent();
+            setHint(found.isEmpty() ? "لا نتائج" : found.size() + " نتيجة", HINT_IDLE);
+            if (scroll != null) scroll.scrollTo(0, 0);
+        });
+    }
+
+    private void loadMore() {
+        if (baseQ == null || lastDoc == null || !hasMore) return;
+        hasMore = false;
+        final int tok = token;
+        baseQ.startAfter(lastDoc).limit(PAGE).get().addOnSuccessListener(qs -> {
+            if (tok != token) return;
+            String me = host.myUid();
+            for (QueryDocumentSnapshot d : qs) {
+                if (!d.getId().equals(me)) found.add(toItem(d));
+            }
+            hasMore = qs.size() >= PAGE;
+            if (!qs.isEmpty()) {
+                lastDoc = qs.getDocuments().get(qs.size() - 1);
+            }
+            renderCurrent();
+            setHint(found.size() + " نتيجة", HINT_IDLE);
+        });
     }
 
     private Item toItem(DocumentSnapshot d) {
@@ -316,6 +346,16 @@ final class SearchPage {
                 for (int i = 0; i < found.size(); i++) {
                     View c = userCard(found.get(i), false);
                     results.addView(c, cardGap(i));
+                }
+                if (hasMore) {
+                    TextView m = new TextView(results.getContext());
+                    m.setText("عرض المزيد");
+                    m.setTextColor(p.gold);
+                    m.setGravity(Gravity.CENTER);
+                    m.setPadding(0, dp(16), 0, dp(16));
+                    m.setClickable(true);
+                    m.setOnClickListener(v -> loadMore());
+                    results.addView(m);
                 }
                 break;
             default: break;

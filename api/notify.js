@@ -32,11 +32,27 @@ module.exports = async (req, res) => {
       const text = String(bd.get('text') || '').trim().slice(0, 1200);
       if (!text) return res.status(200).json({ ok: true });
       // لكل الأجهزة المسجّلة (ومنها أجهزتك أنت حتى تتأكد أنها وصلت)
-const all = (await db.collection('pushTokens').select('token', 'uid').get()).docs;
-        .map((d) => ({ id: d.id, token: d.get('token'), uid: d.get('uid') }));
-      const r = all.length ? await sendPush(all, { type: 'bc', text, ts: String(ts) }) : { ok: 0, fail: 0, err: '' };
-      console.log('broadcast', id, { devices: all.length, ok: r.ok, fail: r.fail, err: r.err });
-      return res.status(200).json({ ok: true, devices: all.length, sent: r.ok, failed: r.fail, err: r.err });
+      const PAGE = 500;
+      let last = null, total = 0;
+      const r = { ok: 0, fail: 0, err: '' };
+      for (;;) {
+        let q = db.collection('pushTokens').orderBy('__name__').select('token', 'uid').limit(PAGE);
+        if (last) q = q.startAfter(last);
+        const docs = (await q.get()).docs;
+        if (!docs.length) break;
+        last = docs[docs.length - 1];
+        total += docs.length;
+        const x = await sendPush(
+          docs.map((d) => ({ id: d.id, token: d.get('token'), uid: d.get('uid') })),
+          { type: 'bc', text, ts: String(ts) }
+        );
+        r.ok += x.ok;
+        r.fail += x.fail;
+        r.err = r.err || x.err;
+        if (docs.length < PAGE) break;
+      }
+      console.log('broadcast', id, { devices: total, ok: r.ok, fail: r.fail, err: r.err });
+      return res.status(200).json({ ok: true, devices: total, sent: r.ok, failed: r.fail, err: r.err });
     }
 
     // ---------- رسالة محادثة ----------
