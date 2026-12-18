@@ -1021,7 +1021,7 @@ final class SearchPage {
         SealSpan(int size, int gap) { this.size = size; this.gap = gap; }
 
         @Override public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-            return size + gap;
+            return size + gap * 2;
         }
 
         @Override public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
@@ -1031,7 +1031,7 @@ final class SearchPage {
             final int sz = size * 5 / 4;
             seal.setBounds(0, 0, sz, sz);
             canvas.save();
-            canvas.translate(x - (sz - size) / 2f, cy - sz / 2f);
+            canvas.translate(x + gap - (sz - size) / 2f, cy - sz / 2f);
             seal.draw(canvas);
             canvas.restore();
         }

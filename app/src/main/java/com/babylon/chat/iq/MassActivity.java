@@ -4593,7 +4593,7 @@ public class MassActivity extends Activity {
                     TextView nm = new TextView(act);
                     boolean rowVer = Boolean.TRUE.equals(verifiedByUid.get(rowUid));
                     boolean rowDev = Boolean.TRUE.equals(devByUid.get(rowUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(rowUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(rowUid);
-                    nm.setText(rowVer ? withVerified(dn) : dn);
+                    nm.setText(rowVer ? withVerified(dn) : dn); if (rowVer) SearchPage.Seal.live(nm);
                     if (rowDev) {
                         TextView devTag = new TextView(act); devTag.setText("DEV"); devTag.setTextSize(10.5f);
                         devTag.setTypeface(null, android.graphics.Typeface.BOLD); devTag.setTextColor(0xFF14181F);
