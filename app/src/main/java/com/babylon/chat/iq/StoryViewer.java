@@ -372,14 +372,14 @@ public final class StoryViewer {
 
         // --- الوسائط (.sv-img)
         FrameLayout media = new FrameLayout(act);
-        img = new ImageView(act);
-        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        media.addView(img, new FrameLayout.LayoutParams(-1, -1));
         vid = new VideoView(act);
-        vid.setVisibility(View.INVISIBLE);
+        vid.setVisibility(View.VISIBLE);
         FrameLayout.LayoutParams vp = new FrameLayout.LayoutParams(-1, -1);
         vp.gravity = Gravity.CENTER;
         media.addView(vid, vp);
+        img = new ImageView(act);
+        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        media.addView(img, new FrameLayout.LayoutParams(-1, -1));
         stage.addView(media, new FrameLayout.LayoutParams(-1, -1));
 
         // --- طبقة اللمس (.sv-tap + سحب الإغلاق)
@@ -947,9 +947,10 @@ public final class StoryViewer {
 
         // الوسائط
         img.setImageDrawable(null);
+        img.setVisibility(View.VISIBLE);
         if (!s.videoUrl.isEmpty()) {
             dur = (long) (Math.min(30, s.duration > 0 ? s.duration : 30) * 1000);
-            vid.setVisibility(View.INVISIBLE);
+            vid.setVisibility(View.VISIBLE);
             applyBlur(true);   // الغلاف ضبابي حتى يصل 10% من الفيديو فيُفتح ويعمل
             if (!s.imageUrl.isEmpty()) loadImage(s.imageUrl, token);
             try {
@@ -962,7 +963,7 @@ public final class StoryViewer {
                     final Runnable open = () -> {   // يُفتح الفيديو ويعمل عند وصول 10% منه
                         if (token != loadToken || videoReady || closed) return;
                         videoReady = true;
-                        vid.setVisibility(View.VISIBLE);
+                        vid.setVisibility(View.VISIBLE); img.setVisibility(View.INVISIBLE);
                         applyBlur(false);
                         if (!paused && !hold) vid.start();
                     };
@@ -971,7 +972,7 @@ public final class StoryViewer {
                     handler.postDelayed(open, 3000);   // احتياط إن لم تصل إشعارات التخزين المؤقت
                 });
                 vid.setOnCompletionListener(mp -> { if (token == loadToken) videoEnded = true; });
-                vid.setOnErrorListener((mp, what, extra) -> { if (token == loadToken) { vid.setVisibility(View.INVISIBLE); dur = SDUR; videoReady = false; videoEnded = false; s.videoUrl = ""; applyBlur(false); imgReady = true; if (!s.imageUrl.isEmpty()) loadImage(s.imageUrl, token); android.widget.Toast.makeText(img.getContext(), "تعذر تشغيل الفيديو (" + what + ")", android.widget.Toast.LENGTH_SHORT).show(); } return true; });
+                vid.setOnErrorListener((mp, what, extra) -> { if (token == loadToken) { vid.setVisibility(View.INVISIBLE); dur = SDUR; videoReady = false; videoEnded = false; s.videoUrl = ""; applyBlur(false); imgReady = true; if (!s.imageUrl.isEmpty()) loadImage(s.imageUrl, token); android.util.Log.w("StoryViewer", "video error what=" + what); } return true; });
                 vid.setVideoURI(Uri.parse(s.videoUrl));
             } catch (Throwable ignored) { }
         } else {

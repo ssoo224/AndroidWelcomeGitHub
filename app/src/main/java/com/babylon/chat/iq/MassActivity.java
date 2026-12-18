@@ -4595,7 +4595,7 @@ public class MassActivity extends Activity {
                     boolean rowDev = Boolean.TRUE.equals(devByUid.get(rowUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(rowUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(rowUid);
                     nm.setText(rowVer ? withVerified(dn) : dn); if (rowVer) SearchPage.Seal.live(nm);
                     if (rowDev) {
-                        TextView devTag = new TextView(act); devTag.setText("DEV"); devTag.setTextSize(10.5f);
+                        TextView devTag = new TextView(act); devTag.setVisibility(android.view.View.GONE);
                         devTag.setTypeface(null, android.graphics.Typeface.BOLD); devTag.setTextColor(0xFF14181F);
                         devTag.setPadding(dp(6), dp(2), dp(6), dp(2));
                         GradientDrawable dBg = new GradientDrawable(); dBg.setColor(0xFFE4C45B); dBg.setCornerRadius(dp(6));
