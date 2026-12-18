@@ -922,7 +922,7 @@ final class MediaComposer {
                     Bitmap out = Bitmap.createBitmap(src, x, y, w, h);
                     File f = new File(act.getCacheDir(), "crop_" + System.currentTimeMillis() + ".jpg");
                     FileOutputStream fo = new FileOutputStream(f);
-                    out.compress(Bitmap.CompressFormat.JPEG, 92, fo);
+                    out.compress(Bitmap.CompressFormat.JPEG, 82, fo);
                     fo.close();
                     r.cropped = f; r.mime = "image/jpeg"; r.size = f.length();
                     uiH.post(() -> { close(); uiH.postDelayed(() -> host.onSend(r), 60); });

@@ -350,7 +350,7 @@ public class FileUtil {
     }
 
     public static Bitmap getScaledBitmap(String path, int max) {
-        Bitmap src = BitmapFactory.decodeFile(path);
+        Bitmap src = decodeSampleBitmapFromPath(path, max, max);
 
         int width = src.getWidth();
         int height = src.getHeight();

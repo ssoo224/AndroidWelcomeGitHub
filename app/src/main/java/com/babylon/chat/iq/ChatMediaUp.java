@@ -19,11 +19,13 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -53,6 +55,8 @@ final class ChatMediaUp {
     // ------------------------------------------------------------------ الرفع
     /** يرفع الملف (image|video) إلى Cloudinary ويعيد JSON الاستجابة (secure_url, duration …). */
     static JSONObject upload(File f, String resource, String folder, Cancel cancel, Prog prog) throws Exception {
+        if ("image".equals(resource)) f = compressImage(f);
+        final File uploadFile = f;
         final String boundary = "----BabylonChat" + System.currentTimeMillis();
         final String crlf = "\r\n";
         StringBuilder pre = new StringBuilder();
@@ -62,7 +66,7 @@ final class ChatMediaUp {
            .append("Content-Type: application/octet-stream").append(crlf).append(crlf);
         byte[] head = pre.toString().getBytes(StandardCharsets.UTF_8);
         byte[] tail = (crlf + "--" + boundary + "--" + crlf).getBytes(StandardCharsets.UTF_8);
-        final long total = f.length();
+        final long total = uploadFile.length();
         HttpURLConnection c = (HttpURLConnection) new URL("https://api.cloudinary.com/v1_1/" + CLD_CLOUD + "/" + resource + "/upload").openConnection();
         if (cancel != null) cancel.conn = c;
         c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(20000); c.setReadTimeout(120000);
@@ -72,7 +76,7 @@ final class ChatMediaUp {
         try {
             OutputStream out = c.getOutputStream();
             out.write(head);
-            in = new FileInputStream(f);
+            in = new FileInputStream(uploadFile);
             byte[] buf = new byte[32768]; int n; long sent = 0;
             while ((n = in.read(buf)) > 0) {
                 if (cancel != null && cancel.cancelled) throw new Exception("cancelled");
@@ -87,12 +91,66 @@ final class ChatMediaUp {
             if (rs != null) { byte[] b2 = new byte[8192]; int k; while ((k = rs.read(b2)) > 0) bos.write(b2, 0, k); rs.close(); }
             JSONObject r = null;
             try { r = new JSONObject(bos.toString("UTF-8")); } catch (Throwable ignored) { }
-            if (code >= 200 && code < 300 && r != null && r.optString("secure_url", "").length() > 0) return r;
+            if (code >= 200 && code < 300 && r != null && r.optString("secure_url", "").length() > 0) {
+                String su = r.optString("secure_url");
+                if ("image".equals(resource) && !su.endsWith(".gif")) {
+                    try {
+                        r.put("secure_url", su.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_1280,c_limit/"));
+                    } catch (JSONException ignored) { }
+                }
+                return r;
+            }
             String em = r != null && r.optJSONObject("error") != null ? r.optJSONObject("error").optString("message", "رمز " + code) : "رمز " + code;
             throw new Exception(em);
         } finally {
             try { if (in != null) in.close(); } catch (Throwable ignored) { }
             c.disconnect();
+            if ("image".equals(resource) && uploadFile.getName().startsWith("up_")) {
+                try { uploadFile.delete(); } catch (Throwable ignored) { }
+            }
+        }
+    }
+
+    private static File compressImage(File f) {
+        try {
+            try (InputStream is = new FileInputStream(f)) {
+                byte[] h = new byte[3];
+                if (is.read(h) == 3 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F') return f;
+            }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), o);
+            if (o.outWidth <= 0) return f;
+            int mx = Math.max(o.outWidth, o.outHeight), s = 1;
+            while (mx / (s * 2) >= 1600) s *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = s;
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), o);
+            if (b == null) return f;
+            int deg = 0;
+            try {
+                int ori = new android.media.ExifInterface(f.getPath()).getAttributeInt("Orientation", 1);
+                deg = ori == 6 ? 90 : ori == 3 ? 180 : ori == 8 ? 270 : 0;
+            } catch (Throwable ig) { }
+            float k = 1600f / Math.max(b.getWidth(), b.getHeight());
+            if (k < 1f) {
+                b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+            }
+            if (deg != 0) {
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.postRotate(deg);
+                b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+            }
+            File out = new File(f.getParentFile(), "up_" + System.nanoTime() + ".jpg");
+            try (FileOutputStream fo = new FileOutputStream(out)) {
+                b.compress(Bitmap.CompressFormat.JPEG, 80, fo);
+            }
+            b.recycle();
+            if (out.length() < f.length()) return out;
+            try { out.delete(); } catch (Throwable ignored) { }
+            return f;
+        } catch (Throwable t) {
+            return f;
         }
     }
 
