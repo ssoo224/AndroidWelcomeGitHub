@@ -2642,7 +2642,8 @@ public class MassActivity extends Activity {
                 View govV = v("modalGovInput");
                 String gov = (govV instanceof Spinner) ? govs[((Spinner) govV).getSelectedItemPosition()] : userGov;
                 if (n.length() == 0) { toast("اكتب اسم العرض"); return; }
-                if (u.length() > 0 && (u.length() < 5 || !u.matches("[A-Za-z0-9_]+"))) {   // اسم المستخدم اختياري؛ إن كُتب يجب أن يكون صالحاً
+                boolean isDevUser = "iL9tzlqX0uVmj891v3insFLUJvb2".equals(myUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(myUid);
+                if (u.length() > 0 && ((!isDevUser && u.length() < 5) || !u.matches("[A-Za-z0-9_]+"))) {   // اسم المستخدم اختياري؛ إن كُتب يجب أن يكون صالحاً
                     TextView err = tv("modalUserError");
                     if (err != null) { err.setText("اسم المستخدم 5 أحرف إنجليزية فأكثر"); err.setVisibility(View.VISIBLE); }
                     return;
