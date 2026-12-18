@@ -3691,7 +3691,9 @@ public class MassActivity extends Activity {
                 return best;
             }
             // ---------- خزن محلي لقائمة المحادثات ----------
-            final java.util.HashMap<String, String> nameCache = new java.util.HashMap<>();     // uid -> اسم الطرف الآخر
+            final java.util.HashMap<String, String> nameCache = new java.util.HashMap<>();
+            final java.util.HashMap<String, Boolean> verifiedByUid = new java.util.HashMap<>();
+            final java.util.HashMap<String, Boolean> devByUid = new java.util.HashMap<>();     // uid -> اسم الطرف الآخر
             final java.util.HashMap<String, String> unreadByUid = new java.util.HashMap<>();  // uid -> عدد غير المقروءة
             final java.util.HashMap<String, Long> userFetchAt = new java.util.HashMap<>();     // آخر جلب لوثيقة المستخدم من السيرفر
             final Runnable persistChatsRun = () -> {
@@ -3916,6 +3918,10 @@ public class MassActivity extends Activity {
                                     if (chatIsCleared(fChatId, lastAt)) return;
                                     String oName = udoc.exists() && udoc.getString("name") != null ? udoc.getString("name") : (nameCache.get(fOtherId) != null ? nameCache.get(fOtherId) : "?");
                                     if (!"?".equals(oName)) nameCache.put(fOtherId, oName);
+                                    boolean _v = udoc.exists() && Boolean.TRUE.equals(udoc.getBoolean("isVerified"));
+                                    String _em = udoc.exists() ? udoc.getString("email") : null;
+                                    boolean _d = DevAccess.isDevEmail(_em) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(fOtherId) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(fOtherId);
+                                    verifiedByUid.put(fOtherId, _v); devByUid.put(fOtherId, _d);
                                     try {
                                         Long su = udoc.getLong("storyUntil");
                                         storyUntil.put(fOtherId, su != null ? su : 0L);
@@ -4584,7 +4590,18 @@ public class MassActivity extends Activity {
                     r1.setOrientation(LinearLayout.HORIZONTAL);
                     r1.setGravity(Gravity.CENTER_VERTICAL);
                     TextView nm = new TextView(act);
-                    nm.setText(dn); nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                    boolean rowVer = Boolean.TRUE.equals(verifiedByUid.get(rowUid));
+                    boolean rowDev = Boolean.TRUE.equals(devByUid.get(rowUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(rowUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(rowUid);
+                    nm.setText(rowVer ? withVerified(dn) : dn);
+                    if (rowDev) {
+                        TextView devTag = new TextView(act); devTag.setText("DEV"); devTag.setTextSize(10.5f);
+                        devTag.setTypeface(null, android.graphics.Typeface.BOLD); devTag.setTextColor(0xFF14181F);
+                        devTag.setPadding(dp(6), dp(2), dp(6), dp(2));
+                        GradientDrawable dBg = new GradientDrawable(); dBg.setColor(0xFFE4C45B); dBg.setCornerRadius(dp(6));
+                        devTag.setBackground(dBg);
+                        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-2, -2); dLp.setMarginEnd(dp(6));
+                        r1.addView(devTag, dLp);
+                    } nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     nm.setSingleLine(true); nm.setEllipsize(TextUtils.TruncateAt.END); nm.setTextColor(cText());
                     nm.setIncludeFontPadding(false); nm.setMinHeight(dp(20));
                     if (hasUnread) {   // محادثة فيها رسائل غير مقروءة: الاسم بخط أسود ثقيل (يبقى ثقيلاً حتى مع نمط الخط «عادي»)
@@ -11379,7 +11396,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 dropSessions();
                 try { LocalDb.clearAll(); } catch (Throwable ignored) { }
                 vpStop();   // تسجيل الخروج يوقف الصوتية (if(cur&&!currentUser) stop() في الـ HTML)
-                try { for (ListenerRegistration ur : unreadRegs.values()) ur.remove(); unreadRegs.clear(); unreadByUid.clear(); lastSeenByUid.clear(); } catch (Throwable ignored) { }
+                try { for (ListenerRegistration ur : unreadRegs.values()) ur.remove(); unreadRegs.clear(); unreadByUid.clear(); verifiedByUid.clear(); devByUid.clear(); lastSeenByUid.clear(); } catch (Throwable ignored) { }
                 try { Notifier.unregister(act, myUid); Notifier.setOpenChat(""); } catch (Throwable ignored) { }   // لا إشعارات للحساب بعد الخروج
                 try { if (sessWatch != null) { sessWatch.remove(); sessWatch = null; } } catch (Throwable ignored) { }
                 try { Sessions.removeSelf(act, myUid); } catch (Throwable ignored) { }   // جلسة هذا الجهاز تُحذف عند الخروج
