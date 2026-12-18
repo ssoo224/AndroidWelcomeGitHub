@@ -1036,3 +1036,4 @@ final class SearchPage {
             canvas.restore();
         }
     }
+}
