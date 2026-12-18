@@ -231,11 +231,6 @@ public class MassActivity extends Activity {
             }
             String nextUid = currentUser.getUid();
             if (nextUid != null && !nextUid.equals(myUid)) {
-                clrMem = null;
-                chatStateLoaded = false;
-                chatSel.clear();
-                chatIdByUid.clear();
-                chatClearedAll.clear();
                 Tk.chatPal = null;
             }
             myUid = nextUid;
