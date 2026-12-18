@@ -1001,19 +1001,6 @@ final class SearchPage {
                 c.drawCircle(x, y - r, d, SP); c.drawCircle(x, y + r, d, SP);
             }
         }
-            float pp = 0.5f + 0.5f * (float) Math.sin(t * (2 * Math.PI / 1800.0));
-            double ap = -a0 + 1.0;
-            float px = 12f + 10.2f * (float) Math.cos(ap), py = 12f + 10.2f * (float) Math.sin(ap), pr = 0.6f + 0.8f * pp;
-            SP.setStyle(Paint.Style.STROKE); SP.setStrokeWidth(0.7f); SP.setStrokeCap(Paint.Cap.ROUND);
-            SP.setColor(0xFFFFFFFF); SP.setAlpha((int) (120 + 135 * pp));
-            c.drawLine(px - pr, py, px + pr, py, SP); c.drawLine(px, py - pr, px, py + pr, SP);
-            SP.setStyle(Paint.Style.FILL);
-            for (int k = 0; k < 2; k++) {
-                double ad = -a0 * (k + 1) + 3.3 + k * 2.2;
-                float q = 0.5f + 0.5f * (float) Math.sin(t * (2 * Math.PI / 1200.0) + k * 3f);
-                SP.setAlpha((int) (80 + 175 * q));
-                c.drawCircle(12f + 10.6f * (float) Math.cos(ad), 12f + 10.6f * (float) Math.sin(ad), 0.45f + 0.25f * q, SP);
-            }
         }
     }
 
