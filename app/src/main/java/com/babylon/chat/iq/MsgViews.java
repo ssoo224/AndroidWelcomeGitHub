@@ -1365,7 +1365,7 @@ public final class MsgViews {
             nl.bottomMargin = dp(a, 2);
             qn.setIncludeFontPadding(false);
             if (!"أنت".equals(qName.trim())) {
-                try { SearchPage.Seal.live(qn); } catch (Throwable _ignored) { } catch (Throwable _ignored2) { }
+                try { SearchPage.Seal.live(qn); } catch (Throwable _ignored) { }
                 }
             }
             col.addView(qn, nl);
