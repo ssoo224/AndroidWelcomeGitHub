@@ -2912,7 +2912,7 @@ public class MassActivity extends Activity {
                     vis("chatView", true);
                     syncBars();
                     TextView ct = tv("chatTitle");
-                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setSingleLine(true); ct.setMaxLines(1); ct.setEllipsize(android.text.TextUtils.TruncateAt.END); ct.setText(_v ? withVerified(_n) : _n); if (_v) { SearchPage.Seal.live(ct); ct.invalidate(); } } }
+                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { applyHeaderSeal(ct, _n, _v); } } }
                     applyChatBlockUi();
                     return;
                 }
@@ -5333,7 +5333,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 otherUid = uid; otherName = name; curChat = name;
                 startBlocksListener(); blocked = uid != null && myBlocks.contains(uid); blockedByThem = false; otherOrigName = name == null ? "" : name; muted = isMutedUid(uid);
                 TextView chatTitle = tv("chatTitle");
-                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setSingleLine(true); chatTitle.setMaxLines(1); chatTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) { SearchPage.Seal.live(chatTitle); chatTitle.invalidate(); } } }
+                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { applyHeaderSeal(chatTitle, _n, _v); } } }
                 TextView chatAv = tv("chatAvatar");
                 if (chatAv != null) chatAv.setText(name.length() > 0 ? name.substring(0, 1) : "?");
                 ensurePeerPhoto(uid);   // صورة المستخدم في رأس المحادثة
@@ -11971,4 +11971,72 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             for (int i = 0; i < g.getChildCount(); i++) noOverScroll(g.getChildAt(i));
         }
     }
+
+    private static void applyHeaderSeal(android.widget.TextView titleTv, CharSequence rawName, boolean verified) {
+        if (titleTv == null) return;
+        String safeName = rawName == null ? "" : rawName.toString();
+        android.view.ViewParent parent = titleTv.getParent();
+        android.widget.LinearLayout row = null;
+        if (parent instanceof android.widget.LinearLayout && "babylon_seal_row".equals(((android.view.View) parent).getTag())) {
+            row = (android.widget.LinearLayout) parent;
+        } else if (parent instanceof android.view.ViewGroup) {
+            android.view.ViewGroup vg = (android.view.ViewGroup) parent;
+            int idx = vg.indexOfChild(titleTv);
+            android.view.ViewGroup.LayoutParams oldLp = titleTv.getLayoutParams();
+            row = new android.widget.LinearLayout(titleTv.getContext());
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+            row.setTag("babylon_seal_row");
+            if (oldLp != null) {
+                android.view.ViewGroup.LayoutParams rowLp = new android.widget.LinearLayout.LayoutParams(oldLp.width, oldLp.height);
+                if (oldLp instanceof android.view.ViewGroup.MarginLayoutParams) {
+                    android.view.ViewGroup.MarginLayoutParams mp = (android.view.ViewGroup.MarginLayoutParams) oldLp;
+                    android.widget.LinearLayout.MarginLayoutParams rmp = (android.widget.LinearLayout.LayoutParams) rowLp;
+                    rmp.setMargins(mp.leftMargin, mp.topMargin, mp.rightMargin, mp.bottomMargin);
+                }
+                row.setLayoutParams(rowLp);
+            }
+            vg.removeViewAt(idx);
+            android.widget.LinearLayout.LayoutParams tvLp = new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            row.addView(titleTv, tvLp);
+
+            android.widget.TextView badgeTv = new android.widget.TextView(titleTv.getContext());
+            badgeTv.setTag("babylon_seal_badge");
+            badgeTv.setIncludeFontPadding(false);
+            badgeTv.setSingleLine(true);
+            android.widget.LinearLayout.LayoutParams bLp = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            bLp.setMarginStart(Math.max(1, Math.round(titleTv.getTextSize() * 0.22f)));
+            row.addView(badgeTv, bLp);
+            vg.addView(row, idx);
+        }
+
+        titleTv.setSingleLine(true);
+        titleTv.setMaxLines(1);
+        titleTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleTv.setIncludeFontPadding(false);
+        titleTv.setText(safeName);
+
+        if (row != null) {
+            android.view.View badgeView = row.findViewWithTag("babylon_seal_badge");
+            if (badgeView instanceof android.widget.TextView) {
+                android.widget.TextView badgeTv = (android.widget.TextView) badgeView;
+                if (verified) {
+                    int sz = Math.max(1, Math.round(titleTv.getTextSize() * 0.95f));
+                    int gp = Math.max(1, Math.round(titleTv.getTextSize() * 0.12f));
+                    badgeTv.setVisibility(android.view.View.VISIBLE);
+                    badgeTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleTv.getTextSize());
+                    badgeTv.setText(SearchPage.withSeal("", sz, gp), android.widget.TextView.BufferType.SPANNABLE);
+                    SearchPage.Seal.live(badgeTv);
+                } else {
+                    badgeTv.setVisibility(android.view.View.GONE);
+                    badgeTv.setText("");
+                }
+            }
+        }
+    }
+
 }
