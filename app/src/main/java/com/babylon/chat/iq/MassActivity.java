@@ -2912,7 +2912,7 @@ public class MassActivity extends Activity {
                     vis("chatView", true);
                     syncBars();
                     TextView ct = tv("chatTitle");
-                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(ct); } }
+                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setSingleLine(true); ct.setMaxLines(1); ct.setEllipsize(android.text.TextUtils.TruncateAt.END); ct.setText(_v ? withVerified(_n) : _n); if (_v) { SearchPage.Seal.live(ct); ct.invalidate(); } } }
                     applyChatBlockUi();
                     return;
                 }
@@ -2937,8 +2937,7 @@ public class MassActivity extends Activity {
                                 || Boolean.TRUE.equals(devByUid.get(otherUid))
                                 || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid)
                                 || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid);
-                            ct.setText(_cv ? withVerified(_cn) : _cn);
-                            if (_cv) SearchPage.Seal.live(ct);
+                            ct.setSingleLine(true); ct.setMaxLines(1); ct.setEllipsize(android.text.TextUtils.TruncateAt.END); ct.setText(_cv ? withVerified(_cn) : _cn); if (_cv) { SearchPage.Seal.live(ct); ct.invalidate(); }
                         }
                     }
                     buildChats();
@@ -5334,7 +5333,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 otherUid = uid; otherName = name; curChat = name;
                 startBlocksListener(); blocked = uid != null && myBlocks.contains(uid); blockedByThem = false; otherOrigName = name == null ? "" : name; muted = isMutedUid(uid);
                 TextView chatTitle = tv("chatTitle");
-                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(chatTitle); } }
+                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setSingleLine(true); chatTitle.setMaxLines(1); chatTitle.setEllipsize(android.text.TextUtils.TruncateAt.END); chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) { SearchPage.Seal.live(chatTitle); chatTitle.invalidate(); } } }
                 TextView chatAv = tv("chatAvatar");
                 if (chatAv != null) chatAv.setText(name.length() > 0 ? name.substring(0, 1) : "?");
                 ensurePeerPhoto(uid);   // صورة المستخدم في رأس المحادثة
