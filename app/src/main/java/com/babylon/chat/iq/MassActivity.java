@@ -2912,7 +2912,7 @@ public class MassActivity extends Activity {
                     vis("chatView", true);
                     syncBars();
                     TextView ct = tv("chatTitle");
-                    if (ct != null) ct.setText(dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName));
+                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(ct); } }
                     applyChatBlockUi();
                     return;
                 }
@@ -3485,7 +3485,7 @@ public class MassActivity extends Activity {
                 TextView oAv = tv("otherAvatarText");
                 if (oAv != null) { oAv.setText(name.length() > 0 ? name.substring(0, 1) : "?"); style(oAv); }
                 TextView oName = tv("otherHeaderName");
-                if (oName != null) oName.setText(dispName(uid, name));
+                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (oName != null) { oName.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(oName); } }
                 TextView oUser = tv("otherHeaderUser");
                 if (oUser != null) oUser.setText(username == null || username.isEmpty() ? "لا يوجد مُعرف" : "@" + username);
                 otherRow("otherBioRow", "view662", "otherBioDisplay", "");
@@ -5319,7 +5319,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 otherUid = uid; otherName = name; curChat = name;
                 startBlocksListener(); blocked = uid != null && myBlocks.contains(uid); blockedByThem = false; otherOrigName = name == null ? "" : name; muted = isMutedUid(uid);
                 TextView chatTitle = tv("chatTitle");
-                if (chatTitle != null) chatTitle.setText(dispName(uid, name));
+                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(chatTitle); } }
                 TextView chatAv = tv("chatAvatar");
                 if (chatAv != null) chatAv.setText(name.length() > 0 ? name.substring(0, 1) : "?");
                 ensurePeerPhoto(uid);   // صورة المستخدم في رأس المحادثة
