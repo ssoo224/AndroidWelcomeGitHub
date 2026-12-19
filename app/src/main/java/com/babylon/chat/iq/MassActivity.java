@@ -11082,25 +11082,6 @@ catch (Throwable ignored) {}
                     }
                     if (targetParent == null) return;
 
-                    android.view.View oldBox = targetParent.findViewWithTag("dual_account_box_v1");
-                    if (oldBox != null) targetParent.removeView(oldBox);
-
-                    // كشف الثيم الفعلي من خلفية settingsView أو الألوان الحالية
-                    boolean dark = true;
-                    try {
-                        int bg = 0;
-                        if (sv != null && sv.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
-                            bg = ((android.graphics.drawable.ColorDrawable) sv.getBackground()).getColor();
-                        } else {
-                            bg = cBg();
-                        }
-                        double lum = (0.299 * android.graphics.Color.red(bg)
-                                    + 0.587 * android.graphics.Color.green(bg)
-                                    + 0.114 * android.graphics.Color.blue(bg)) / 255.0;
-                        dark = lum < 0.5;
-                    } catch (Throwable ignored) {
-                        dark = (sp == null || sp.getBoolean("dark", true));
-                    }
 
                     int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
                     int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
@@ -11113,7 +11094,6 @@ catch (Throwable ignored) {}
                     }
 
                     android.widget.LinearLayout wrap = new android.widget.LinearLayout(act);
-                    wrap.setTag("dual_account_box_v1");
                     wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
                     wrap.setPadding(dp(12), dp(8), dp(12), dp(8));
 
