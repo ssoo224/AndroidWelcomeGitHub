@@ -11072,34 +11072,11 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 try { return mAuth != null && mAuth.getCurrentUser() != null && DevAccess.isDevEmail(mAuth.getCurrentUser().getEmail()); } catch (Throwable e) { return false; }
             }
 
-            void syncDevVisibility() { try { vis("devSection", isDeveloper()); syncDualAccountSection(); } catch (Throwable ignored) { } }
+            void syncDevVisibility() { try { vis("devSection", isDeveloper()); } catch (Throwable ignored) { } }
 
-            /* DUAL_ACCOUNT_HOOKS_V1 */
-            void saveCurrentAccountToDualStore() {
-                try {
-                    if (myUid == null || myUid.trim().isEmpty()) return;
-                    String email = "";
-                    try { if (mAuth != null && mAuth.getCurrentUser() != null && mAuth.getCurrentUser().getEmail() != null) email = mAuth.getCurrentUser().getEmail(); } catch (Throwable ignored) {}
-                    String name = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : email;
-                    String handle = (userUsername != null) ? userUsername.trim() : "";
-                    String photo = (userPhoto != null) ? userPhoto.trim() : "";
-                    boolean verified = Boolean.TRUE.equals(myVerifiedCache);
-                    DualAccountStore.Slot slot = new DualAccountStore.Slot(myUid, name, handle, photo, verified, "", "");
-                    DualAccountStore.saveOrUpdate(act, slot, true);
-                } catch (Throwable ignored) {}
+catch (Throwable ignored) {}
             }
-
-            void syncDualAccountSection() {
-                try {
-                    saveCurrentAccountToDualStore();
-
-                    android.view.ViewGroup targetParent = null;
-                    android.view.View sv = v("settingsView");
-                    if (sv instanceof android.view.ViewGroup) {
-                        android.view.ViewGroup svg = (android.view.ViewGroup) sv;
-                        if (svg.getChildCount() > 0 && svg.getChildAt(0) instanceof android.view.ViewGroup) {
-                            targetParent = (android.view.ViewGroup) svg.getChildAt(0);
-                        } else {
+ else {
                             targetParent = svg;
                         }
                     }
@@ -11131,12 +11108,9 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     int mutedCol = dark ? 0xFF94A3B8 : 0xFF64748B;
                     int accentCol = 0xFFEAB308;
 
-                    java.util.List<DualAccountStore.Slot> slots = new java.util.ArrayList<>(DualAccountStore.list(act));
                     if (slots.isEmpty() && myUid != null && !myUid.trim().isEmpty()) {
                         String fallbackName = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : myUid;
-                        slots.add(new DualAccountStore.Slot(myUid, fallbackName, "", userPhoto, Boolean.TRUE.equals(myVerifiedCache), "", ""));
                     }
-                    String active = DualAccountStore.activeUid(act);
 
                     android.widget.LinearLayout wrap = new android.widget.LinearLayout(act);
                     wrap.setTag("dual_account_box_v1");
@@ -11161,8 +11135,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     card.setBackground(cardBg);
                     card.setPadding(dp(14), dp(6), dp(14), dp(6));
 
-                    for (int i = 0; i < slots.size() && i < DualAccountStore.MAX_ACCOUNTS; i++) {
-                        final DualAccountStore.Slot s = slots.get(i);
                         boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
 
                         android.widget.LinearLayout row = new android.widget.LinearLayout(act);
@@ -11235,7 +11207,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                                 android.widget.Toast.makeText(act, "هذا هو الحساب النشط حالياً", android.widget.Toast.LENGTH_SHORT).show();
                                 return;
                             }
-                            DualAccountStore.saveOrUpdate(act, s, true);
                             try { AppSettings.setActiveUid(s.uid); } catch (Throwable ignored) {}
                             if (s.customToken != null && !s.customToken.isEmpty() && mAuth != null) {
                                 mAuth.signInWithCustomToken(s.customToken)
@@ -11274,7 +11245,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     addRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     addRow.setPadding(dp(4), dp(12), dp(4), dp(12));
 
-                    boolean canAdd = DualAccountStore.canAddMore(act);
                     android.widget.TextView addTxt = new android.widget.TextView(act);
                     addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان");
                     addTxt.setTextColor(canAdd ? textCol : mutedCol);
@@ -11282,7 +11252,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     addRow.addView(addTxt, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
 
                     android.widget.TextView countTxt = new android.widget.TextView(act);
-                    countTxt.setText(slots.size() + " / " + DualAccountStore.MAX_ACCOUNTS);
                     countTxt.setTextColor(mutedCol);
                     countTxt.setTextSize(12.5f);
                     addRow.addView(countTxt);
@@ -11667,12 +11636,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 Tk.chatPal = null;
                 AppSettings.setActiveUid("guest");
 
-                try {
-                    DualAccountStore.Slot nextSlot = DualAccountStore.removeAndPickNext(act, myUid);
-                    if (nextSlot != null && !nextSlot.uid.isEmpty()) {
-                        try { AppSettings.setActiveUid(nextSlot.uid); } catch (Throwable ignored) { }
-                    }
-                } catch (Throwable ignored) { }
                 mAuth.signOut();
                 sp.edit().putBoolean("logged", false).apply();
                 Intent out = new Intent(act, Main2Activity.class);
