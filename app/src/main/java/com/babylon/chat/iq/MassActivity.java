@@ -2575,9 +2575,9 @@ public class MassActivity extends Activity {
                 // شارة التوثيق الذهبية على ملفي أنا أيضاً (كانت تظهر عند الآخرين فقط): للمطوّر أو من عليه isVerified
                 boolean selfVerified = isDeveloper() || Boolean.TRUE.equals(myVerifiedCache);
                 TextView pName = tv("pHeaderName");
-                if (pName != null) pName.setText(selfVerified ? withVerified(userName) : userName);
+                if (pName != null) { pName.setText(selfVerified ? withVerified(userName) : userName); if (selfVerified) SearchPage.Seal.live(pName); }
                 TextView sxName = tv("sxName");
-                if (sxName != null) sxName.setText(selfVerified ? withVerified(userName) : userName);
+                if (sxName != null) { sxName.setText(selfVerified ? withVerified(userName) : userName); if (selfVerified) SearchPage.Seal.live(sxName); }
                 if (myVerifiedCache == null && myUid != null) {
                     myVerifiedCache = Boolean.FALSE;
                     try {
@@ -2927,7 +2927,7 @@ public class MassActivity extends Activity {
                         TextView n = tv("otherHeaderName");
                         if (n != null && "otherUserProfileView".equals(curPage)) {
                             String sn = dispName(otherUid, base);
-                            n.setText(otherVerified ? withVerified(sn) : sn);
+                            n.setText(otherVerified ? withVerified(sn) : sn); if (otherVerified) SearchPage.Seal.live(n);
                         }
                         TextView ct = tv("chatTitle");
                         View cvv = v("chatView");
@@ -3586,7 +3586,7 @@ public class MassActivity extends Activity {
                 boolean verified = Boolean.TRUE.equals(d.getBoolean("isVerified")) || DevAccess.isDevEmail(d.getString("email"));
                 otherVerified = verified;
                 TextView oName = tv("otherHeaderName");
-                if (oName != null) oName.setText(verified ? withVerified(dispName(otherUid, nm)) : dispName(otherUid, nm));
+                if (oName != null) { oName.setText(verified ? withVerified(dispName(otherUid, nm)) : dispName(otherUid, nm)); if (verified) SearchPage.Seal.live(oName); }
                 TextView oUser = tv("otherHeaderUser");
                 if (oUser != null) oUser.setText(un == null || un.isEmpty() ? "لا يوجد مُعرف" : "@" + un);
                 TextView oAv = tv("otherAvatarText");
