@@ -4741,7 +4741,29 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         return true;
                     });
                     list.addView(row);
-                    try { applyChatEnhancementBadges(row, getChatId(myUid, fUid)); } catch (Throwable ignored) {}
+                    try {
+                        String cidR = getChatId(myUid, fUid);
+                        applyChatEnhancementBadges(row, cidR);
+                        String ticks = resolveReceiptTicks(cidR, fUid);
+                        if (!ticks.isEmpty() && row.findViewWithTag("ce_tick_badge") == null) {
+                            android.widget.TextView tk = new android.widget.TextView(act);
+                            tk.setTag("ce_tick_badge");
+                            tk.setText(ticks);
+                            tk.setTextSize(11.5f);
+                            tk.setTypeface(tk.getTypeface(), android.graphics.Typeface.BOLD);
+                            tk.setTextColor("✓✓".equals(ticks) ? 0xFFEAB308 : 0xFF94A3B8);
+                            tk.setPadding(dp(4), 0, dp(4), 0);
+                            if (row.getChildCount() > 0 && row.getChildAt(Math.min(1, row.getChildCount() - 1)) instanceof android.view.ViewGroup) {
+                                android.view.ViewGroup mid = (android.view.ViewGroup) row.getChildAt(Math.min(1, row.getChildCount() - 1));
+                                android.view.View badgeStrip = mid.findViewWithTag("ce_badge_strip");
+                                if (badgeStrip instanceof android.view.ViewGroup) {
+                                    ((android.view.ViewGroup) badgeStrip).addView(tk, 0);
+                                } else {
+                                    mid.addView(tk);
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {}
                     if (rsig != null) { nextCache.put(rowUid, row); nextSigs.put(rowUid, rsig); }
                     style(row);
                     FontManager.applyTo(act, row);   // الخط يُطبَّق قبل أول قياس: كان يُطبَّق بعد إطار فيتغير عرض الوقت وتهتز ✓ مع كل تحديد
@@ -5328,6 +5350,47 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
 
 
             /* CHAT_ENHANCEMENTS_V1 */
+
+            String resolveReceiptTicks(final String chatId, final String otherUid) {
+                try {
+                    if (myUid == null || myUid.isEmpty() || chatId == null || chatId.isEmpty()) return "";
+                    java.util.Map<String, Object> m = null;
+                    try {
+                        Object raw = lastChatMetaById.get(chatId);
+                        if (raw instanceof java.util.Map) m = (java.util.Map<String, Object>) raw;
+                    } catch (Throwable ignored) {}
+                    if (m == null) return "";
+                    Object senderObj = m.get("lastSender");
+                    if (senderObj == null) senderObj = m.get("senderId");
+                    if (!myUid.equals(String.valueOf(senderObj))) return "";
+
+                    boolean seen = false;
+                    for (String k : new String[]{"seen", "read", "isRead", "seenByPeer"}) {
+                        Object v = m.get(k);
+                        if (Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v))) {
+                            seen = true;
+                            break;
+                        }
+                    }
+                    if (!seen && otherUid != null && !otherUid.isEmpty()) {
+                        for (String k : new String[]{"seenBy", "readBy"}) {
+                            Object v = m.get(k);
+                            if (v instanceof java.util.Collection && ((java.util.Collection<?>) v).contains(otherUid)) {
+                                seen = true;
+                                break;
+                            }
+                            if (v instanceof java.util.Map && ((java.util.Map<?, ?>) v).containsKey(otherUid)) {
+                                seen = true;
+                                break;
+                            }
+                        }
+                    }
+                    return seen ? "✓✓" : "✓";
+                } catch (Throwable ignored) {
+                    return "";
+                }
+            }
+
 
             void refreshChatsListNow() {
                 try {
