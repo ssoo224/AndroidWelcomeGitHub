@@ -598,4 +598,232 @@ final class UpdateChecker {
             }
         } catch (Throwable ignored) {}
     }
+
+    /* BABYLON_FORCE_UPDATE_SCREEN_V2 */
+    private static android.graphics.drawable.Drawable babylonLogoBDrawable(final android.content.Context ctx) {
+        final float d = ctx.getResources().getDisplayMetrics().density;
+        return new android.graphics.drawable.Drawable() {
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.exactCenterX(), cy = b.exactCenterY();
+                float r = Math.min(b.width(), b.height()) * 0.48f;
+
+                android.graphics.Paint aura = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                aura.setShader(new android.graphics.RadialGradient(
+                    cx, cy, r * 1.15f,
+                    new int[]{0x33D4AF37, 0x14D4AF37, 0x00000000},
+                    new float[]{0f, 0.65f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP
+                ));
+                c.drawCircle(cx, cy, r * 1.15f, aura);
+
+                android.graphics.Paint outerRing = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                outerRing.setStyle(android.graphics.Paint.Style.STROKE);
+                outerRing.setStrokeWidth(Math.max(2f * d, r * 0.05f));
+                outerRing.setColor(0x44B8962E);
+                c.drawCircle(cx, cy, r * 0.96f, outerRing);
+
+                android.graphics.Paint disc = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                disc.setShader(new android.graphics.LinearGradient(
+                    cx, cy - r * 0.78f, cx, cy + r * 0.78f,
+                    new int[]{0xFFD6B24C, 0xFFB8922A},
+                    null,
+                    android.graphics.Shader.TileMode.CLAMP
+                ));
+                c.drawCircle(cx, cy, r * 0.76f, disc);
+
+                // حرف B هندسي أبيض مطابق لشعار Babylon
+                android.graphics.Paint glyph = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                glyph.setColor(0xFFFFFFFF);
+                glyph.setStyle(android.graphics.Paint.Style.STROKE);
+                glyph.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                glyph.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                float sw = Math.max(4.5f * d, r * 0.14f);
+                glyph.setStrokeWidth(sw);
+
+                float left = cx - r * 0.24f;
+                float top = cy - r * 0.34f;
+                float bot = cy + r * 0.34f;
+                float mid = cy;
+                c.drawLine(left, top, left, bot, glyph);
+
+                android.graphics.RectF topLoop = new android.graphics.RectF(left, top, cx + r * 0.30f, mid + r * 0.02f);
+                android.graphics.RectF botLoop = new android.graphics.RectF(left, mid - r * 0.02f, cx + r * 0.34f, bot);
+                c.drawArc(topLoop, -90f, 180f, false, glyph);
+                c.drawArc(botLoop, -90f, 180f, false, glyph);
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    private static android.graphics.drawable.Drawable babylonSparkleDrawable(final android.content.Context ctx) {
+        final float d = ctx.getResources().getDisplayMetrics().density;
+        return new android.graphics.drawable.Drawable() {
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.exactCenterX(), cy = b.exactCenterY();
+                float r = Math.min(b.width(), b.height()) * 0.45f;
+                android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                p.setColor(0xFFC59B27);
+                android.graphics.Path star = new android.graphics.Path();
+                star.moveTo(cx, cy - r);
+                star.quadraticTo(cx, cy, cx + r, cy);
+                star.quadraticTo(cx, cy, cx, cy + r);
+                star.quadraticTo(cx, cy, cx - r, cy);
+                star.quadraticTo(cx, cy, cx, cy - r);
+                star.close();
+                c.drawPath(star, p);
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    private static android.app.Dialog showBabylonForceUpdateDialog(
+            final android.app.Activity act,
+            final String notesText,
+            final Runnable onUpdateClick
+    ) {
+        final android.app.Dialog dlg = new android.app.Dialog(act, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
+        dlg.setCancelable(false);
+        dlg.setCanceledOnTouchOutside(false);
+
+        final float d = act.getResources().getDisplayMetrics().density;
+        android.widget.ScrollView sv = new android.widget.ScrollView(act);
+        sv.setFillViewport(true);
+
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xFFF7F2E4, 0xFFF4EEDB, 0xFFFBF8F0}
+        );
+        sv.setBackground(bg);
+
+        android.widget.LinearLayout root = new android.widget.LinearLayout(act);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setGravity(android.view.Gravity.CENTER);
+        int padH = Math.round(24 * d);
+        int padV = Math.round(36 * d);
+        root.setPadding(padH, padV, padH, padV);
+
+        android.widget.ImageView logo = new android.widget.ImageView(act);
+        int logoSize = Math.round(148 * d);
+        android.widget.LinearLayout.LayoutParams lpLogo = new android.widget.LinearLayout.LayoutParams(logoSize, logoSize);
+        lpLogo.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        lpLogo.bottomMargin = Math.round(22 * d);
+        logo.setImageDrawable(babylonLogoBDrawable(act));
+        root.addView(logo, lpLogo);
+
+        android.widget.TextView title = new android.widget.TextView(act);
+        title.setText("تحديث مطلوب");
+        title.setTextColor(0xFF1F242D);
+        title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+        title.setGravity(android.view.Gravity.CENTER);
+        root.addView(title);
+
+        android.widget.TextView sub = new android.widget.TextView(act);
+        sub.setText("لازم تحدّث التطبيق حتى يكمل يشتغل.");
+        sub.setTextColor(0xFF6B7280);
+        sub.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        sub.setGravity(android.view.Gravity.CENTER);
+        android.widget.LinearLayout.LayoutParams lpSub = new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lpSub.topMargin = Math.round(8 * d);
+        lpSub.bottomMargin = Math.round(28 * d);
+        root.addView(sub, lpSub);
+
+        // بطاقة شنو الجديد (بدون أرقام نسخ)
+        android.widget.LinearLayout card = new android.widget.LinearLayout(act);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+        cardBg.setColor(0xFFFFFDF8);
+        cardBg.setCornerRadius(20f * d);
+        cardBg.setStroke(Math.max(1, Math.round(1.2f * d)), 0xFFE6DEC8);
+        card.setBackground(cardBg);
+        card.setPadding(Math.round(18 * d), Math.round(16 * d), Math.round(18 * d), Math.round(16 * d));
+
+        android.widget.LinearLayout headRow = new android.widget.LinearLayout(act);
+        headRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        headRow.setGravity(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        headRow.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
+
+        android.widget.TextView whatsNewLbl = new android.widget.TextView(act);
+        whatsNewLbl.setText("شنو الجديد");
+        whatsNewLbl.setTextColor(0xFF1F242D);
+        whatsNewLbl.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+        whatsNewLbl.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        headRow.addView(whatsNewLbl);
+
+        android.widget.ImageView sp = new android.widget.ImageView(act);
+        int spSize = Math.round(18 * d);
+        android.widget.LinearLayout.LayoutParams lpSp = new android.widget.LinearLayout.LayoutParams(spSize, spSize);
+        lpSp.leftMargin = Math.round(6 * d);
+        sp.setImageDrawable(babylonSparkleDrawable(act));
+        headRow.addView(sp, lpSp);
+        card.addView(headRow);
+
+        android.widget.TextView body = new android.widget.TextView(act);
+        String cleanNotes = (notesText == null || notesText.trim().isEmpty())
+            ? "تحسينات شاملة على الأداء والاستقرار والواجهة."
+            : notesText.trim();
+        body.setText(cleanNotes);
+        body.setTextColor(0xFF4B5563);
+        body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+        body.setTextDirection(android.view.View.TEXT_DIRECTION_RTL);
+        android.widget.LinearLayout.LayoutParams lpBody = new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lpBody.topMargin = Math.round(8 * d);
+        card.addView(body, lpBody);
+
+        android.widget.LinearLayout.LayoutParams lpCard = new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lpCard.bottomMargin = Math.round(22 * d);
+        root.addView(card, lpCard);
+
+        // زر واحد إجباري: تحديث الآن (بدون زر لاحقاً)
+        final android.widget.Button btn = new android.widget.Button(act);
+        btn.setText("تحديث الآن");
+        btn.setAllCaps(false);
+        btn.setTextColor(0xFFFFFFFF);
+        btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        btn.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        android.graphics.drawable.GradientDrawable btnBg = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{0xFFC59B27, 0xFFAE8419}
+        );
+        btnBg.setCornerRadius(16f * d);
+        btn.setBackground(btnBg);
+        btn.setOnClickListener(new android.view.View.OnClickListener() {
+            @Override public void onClick(android.view.View v) {
+                btn.setEnabled(false);
+                btn.setText("جاري التحميل...");
+                if (onUpdateClick != null) onUpdateClick.run();
+            }
+        });
+
+        android.widget.LinearLayout.LayoutParams lpBtn = new android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+            Math.round(54 * d)
+        );
+        root.addView(btn, lpBtn);
+
+        sv.addView(root);
+        dlg.setContentView(sv);
+        dlg.setOnKeyListener(new android.content.DialogInterface.OnKeyListener() {
+            @Override public boolean onKey(android.content.DialogInterface dialog, int keyCode, android.view.KeyEvent event) {
+                return keyCode == android.view.KeyEvent.KEYCODE_BACK;
+            }
+        });
+        dlg.show();
+        return dlg;
+    }
 }
