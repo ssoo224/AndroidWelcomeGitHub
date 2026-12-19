@@ -298,7 +298,7 @@ public final class StoryViewer {
                 // القوس الدوّار يبقى يدور أثناء التحميل المسبق؛ مهلة 1.2ث كي لا ينتظر المستخدم طويلاً على شبكة بطيئة
                 final boolean[] fired = {false};
                 final Runnable fire = () -> { if (fired[0]) return; fired[0] = true; go.run(); };
-                handler.postDelayed(fire, 1200);
+                handler.postDelayed(fire, 350);
                 IO.execute(() -> {
                     final Bitmap b = fetchBitmap(firstSrc);
                     handler.post(() -> {
@@ -1270,7 +1270,7 @@ public final class StoryViewer {
                 data = Base64.decode(b64, Base64.DEFAULT);
             } else {
                 HttpURLConnection c = (HttpURLConnection) new URL(src).openConnection();
-                c.setConnectTimeout(12000); c.setReadTimeout(20000);
+                c.setConnectTimeout(5000); c.setReadTimeout(8000);
                 InputStream is = c.getInputStream();
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384]; int n;
@@ -1330,7 +1330,7 @@ public final class StoryViewer {
                     data = Base64.decode(src.substring(src.indexOf(',') + 1), Base64.DEFAULT);
                 } else {
                     HttpURLConnection c = (HttpURLConnection) new URL(src).openConnection();
-                    c.setConnectTimeout(12000); c.setReadTimeout(20000);
+                    c.setConnectTimeout(5000); c.setReadTimeout(8000);
                     int total = c.getContentLength();
                     InputStream is = c.getInputStream();
                     ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -2123,7 +2123,7 @@ public final class StoryViewer {
             if (src.startsWith("data:")) data = Base64.decode(src.substring(src.indexOf(',') + 1), Base64.DEFAULT);
             else if (src.startsWith("http")) {
                 HttpURLConnection c = (HttpURLConnection) new URL(src).openConnection();
-                c.setConnectTimeout(12000); c.setReadTimeout(20000);
+                c.setConnectTimeout(5000); c.setReadTimeout(8000);
                 InputStream is = c.getInputStream();
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384]; int n;
