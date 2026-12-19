@@ -11108,7 +11108,23 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     android.view.View oldBox = targetParent.findViewWithTag("dual_account_box_v1");
                     if (oldBox != null) targetParent.removeView(oldBox);
 
-                    boolean dark = (sp != null && sp.getBoolean("dark", false));
+                    // كشف الثيم الفعلي من خلفية settingsView أو الألوان الحالية
+                    boolean dark = true;
+                    try {
+                        int bg = 0;
+                        if (sv != null && sv.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+                            bg = ((android.graphics.drawable.ColorDrawable) sv.getBackground()).getColor();
+                        } else {
+                            bg = cBg();
+                        }
+                        double lum = (0.299 * android.graphics.Color.red(bg)
+                                    + 0.587 * android.graphics.Color.green(bg)
+                                    + 0.114 * android.graphics.Color.blue(bg)) / 255.0;
+                        dark = lum < 0.5;
+                    } catch (Throwable ignored) {
+                        dark = (sp == null || sp.getBoolean("dark", true));
+                    }
+
                     int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
                     int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
                     int textCol = dark ? 0xFFF1F5F9 : 0xFF0F172A;
@@ -11201,7 +11217,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         meta.addView(nameRow);
 
                         android.widget.TextView st = new android.widget.TextView(act);
-                        st.setText(isCur ? "الحساب النشط" : "اضغط للتبديل");
+                        st.setText(isCur ? "الحساب النشط" : (s.customToken != null && !s.customToken.isEmpty() ? "تبديل فوري" : "اضغط للتبديل"));
                         st.setTextColor(isCur ? accentCol : mutedCol);
                         st.setTextSize(12f);
                         meta.addView(st);
@@ -11221,8 +11237,27 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                             }
                             DualAccountStore.saveOrUpdate(act, s, true);
                             try { AppSettings.setActiveUid(s.uid); } catch (Throwable ignored) {}
+                            if (s.customToken != null && !s.customToken.isEmpty() && mAuth != null) {
+                                mAuth.signInWithCustomToken(s.customToken)
+                                    .addOnSuccessListener(authResult -> {
+                                        android.content.Intent it = new android.content.Intent(act, act.getClass());
+                                        it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                        act.finish();
+                                        act.startActivity(it);
+                                    })
+                                    .addOnFailureListener(err -> {
+                                        try { mAuth.signOut(); } catch (Throwable ignored) {}
+                                        android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
+                                        it.putExtra("switch_uid", s.uid);
+                                        it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                        act.finish();
+                                        act.startActivity(it);
+                                    });
+                                return;
+                            }
                             try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
                             android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
+                            it.putExtra("switch_uid", s.uid);
                             it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                             act.finish();
                             act.startActivity(it);
