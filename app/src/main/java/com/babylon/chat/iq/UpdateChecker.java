@@ -484,4 +484,118 @@ final class UpdateChecker {
             a.startActivity(i);
         } catch (Throwable ignored) { }
     }
+
+    /* BABYLON_UPDATE_REDESIGN_V1 */
+    private static android.graphics.drawable.Drawable babylonUpdateBadge(final android.content.Context ctx, final int gold, final int darkCore) {
+        final float d = ctx.getResources().getDisplayMetrics().density;
+        return new android.graphics.drawable.Drawable() {
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float cx = b.exactCenterX(), cy = b.exactCenterY();
+                float r = Math.min(b.width(), b.height()) * 0.46f;
+
+                android.graphics.Paint halo = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                halo.setShader(new android.graphics.RadialGradient(
+                    cx, cy, r * 1.05f,
+                    new int[]{0x33FACC15, 0x14D97706, 0x00000000},
+                    new float[]{0f, 0.65f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP
+                ));
+                c.drawCircle(cx, cy, r * 1.05f, halo);
+
+                android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                ring.setStyle(android.graphics.Paint.Style.STROKE);
+                ring.setStrokeWidth(Math.max(2f * d, r * 0.08f));
+                ring.setColor(0x88EAB308);
+                c.drawCircle(cx, cy, r * 0.84f, ring);
+
+                android.graphics.Paint grad = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                grad.setShader(new android.graphics.LinearGradient(
+                    cx, cy - r * 0.62f, cx, cy + r * 0.62f,
+                    new int[]{0xFFFDE047, gold, 0xFFB45309},
+                    null,
+                    android.graphics.Shader.TileMode.CLAMP
+                ));
+                android.graphics.Path chevron = new android.graphics.Path();
+                chevron.moveTo(cx, cy - r * 0.54f);
+                chevron.lineTo(cx + r * 0.40f, cy + r * 0.04f);
+                chevron.lineTo(cx + r * 0.16f, cy + r * 0.04f);
+                chevron.lineTo(cx + r * 0.16f, cy + r * 0.50f);
+                chevron.lineTo(cx - r * 0.16f, cy + r * 0.50f);
+                chevron.lineTo(cx - r * 0.16f, cy + r * 0.04f);
+                chevron.lineTo(cx - r * 0.40f, cy + r * 0.04f);
+                chevron.close();
+                c.drawPath(chevron, grad);
+
+                android.graphics.Paint spark = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                spark.setColor(darkCore);
+                c.drawCircle(cx, cy - r * 0.12f, Math.max(1.5f * d, r * 0.08f), spark);
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    private static void applyBabylonUpdateTheme(
+            final android.app.Activity act,
+            final android.view.View card,
+            final android.widget.ImageView icon,
+            final android.widget.TextView okBtn,
+            final android.view.View laterBtn,
+            final int cBg,
+            final int cCard,
+            final int cGold
+    ) {
+        try {
+            float d = act.getResources().getDisplayMetrics().density;
+            double lum = (0.299 * android.graphics.Color.red(cBg)
+                        + 0.587 * android.graphics.Color.green(cBg)
+                        + 0.114 * android.graphics.Color.blue(cBg)) / 255.0;
+            boolean dark = lum < 0.5;
+
+            if (card != null) {
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    dark ? new int[]{0xFF1A202B, 0xFF0F131A} : new int[]{0xFFFFFFFF, 0xFFF8FAFC}
+                );
+                bg.setCornerRadius(28f * d);
+                bg.setStroke(Math.max(1, Math.round(1.4f * d)), dark ? 0x99EAB308 : 0xFFE2E8F0);
+                card.setBackground(bg);
+                card.setPadding(Math.round(22 * d), Math.round(24 * d), Math.round(22 * d), Math.round(22 * d));
+            }
+
+            if (icon != null) {
+                android.graphics.drawable.GradientDrawable ringBg = new android.graphics.drawable.GradientDrawable();
+                ringBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                ringBg.setColor(dark ? 0xFF151A23 : 0xFFFEF9C3);
+                ringBg.setStroke(Math.max(1, Math.round(1.2f * d)), 0x77EAB308);
+                icon.setBackground(ringBg);
+                icon.setPadding(Math.round(12 * d), Math.round(12 * d), Math.round(12 * d), Math.round(12 * d));
+                icon.setImageDrawable(babylonUpdateBadge(act, cGold == 0 ? 0xFFEAB308 : cGold, dark ? 0xFF0F131A : 0xFFFFFFFF));
+            }
+
+            if (okBtn != null) {
+                android.graphics.drawable.GradientDrawable okBg = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xFFFACC15, 0xFFEAB308, 0xFFD97706}
+                );
+                okBg.setCornerRadius(18f * d);
+                okBg.setStroke(Math.max(1, Math.round(d)), 0x66FEF08A);
+                okBtn.setBackground(okBg);
+                okBtn.setTextColor(0xFF11151C);
+            }
+
+            if (laterBtn != null) {
+                android.graphics.drawable.GradientDrawable lBg = new android.graphics.drawable.GradientDrawable();
+                lBg.setColor(dark ? 0xFF1B2230 : 0xFFF1F5F9);
+                lBg.setCornerRadius(18f * d);
+                lBg.setStroke(Math.max(1, Math.round(d)), dark ? 0xFF334155 : 0xFFCBD5E1);
+                laterBtn.setBackground(lBg);
+                if (laterBtn instanceof android.widget.TextView) {
+                    ((android.widget.TextView) laterBtn).setTextColor(dark ? 0xFFE2E8F0 : 0xFF334155);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
 }
