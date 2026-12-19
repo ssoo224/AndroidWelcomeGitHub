@@ -4593,16 +4593,9 @@ public class MassActivity extends Activity {
                     TextView nm = new TextView(act);
                     boolean rowVer = Boolean.TRUE.equals(verifiedByUid.get(rowUid));
                     boolean rowDev = Boolean.TRUE.equals(devByUid.get(rowUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(rowUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(rowUid);
-                    nm.setText(rowVer ? withVerified(dn) : dn); if (rowVer) SearchPage.Seal.live(nm);
-                    if (rowDev) {
-                        TextView devTag = new TextView(act); devTag.setVisibility(android.view.View.GONE);
-                        devTag.setTypeface(null, android.graphics.Typeface.BOLD); devTag.setTextColor(0xFF14181F);
-                        devTag.setPadding(dp(6), dp(2), dp(6), dp(2));
-                        GradientDrawable dBg = new GradientDrawable(); dBg.setColor(0xFFE4C45B); dBg.setCornerRadius(dp(6));
-                        devTag.setBackground(dBg);
-                        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-2, -2); dLp.setMarginEnd(dp(6));
-                        r1.addView(devTag, dLp);
-                    } nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
+                    boolean showSeal = rowVer || rowDev;
+                    nm.setText(showSeal ? withVerified(dn) : dn); if (showSeal) SearchPage.Seal.live(nm);
+nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     nm.setSingleLine(true); nm.setEllipsize(TextUtils.TruncateAt.END); nm.setTextColor(cText());
                     nm.setIncludeFontPadding(false); nm.setMinHeight(dp(20));
                     if (hasUnread) {   // محادثة فيها رسائل غير مقروءة: الاسم بخط أسود ثقيل (يبقى ثقيلاً حتى مع نمط الخط «عادي»)
