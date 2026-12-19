@@ -40,7 +40,7 @@ jobs:
       - name: Compute version
         id: v
         run: |
-          code=$((10 + GITHUB_RUN_NUMBER))
+          code=$((100 + GITHUB_RUN_NUMBER))
           name=$(grep -E '^[[:space:]]*versionName' app/build.gradle | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
