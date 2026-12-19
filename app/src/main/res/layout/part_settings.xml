@@ -25,6 +25,7 @@
 			<!-- بطاقة المستخدم -->
 			<LinearLayout
 				android:id="@+id/sxHero"
+                                android:visibility="gone"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_margin="16dp"
