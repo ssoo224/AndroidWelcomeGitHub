@@ -33,7 +33,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.2"
 
@@ -46,7 +46,7 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release APK
-        run: gradle assembleRelease -Pvc=${{ steps.v.outputs.code }} --no-daemon --stacktrace
+        run: gradle assembleRelease -Pvc=${{ steps.v.outputs.code }} --no-daemon --refresh-dependencies --stacktrace
 
       - name: Prepare release files
         env:
