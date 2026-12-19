@@ -1528,7 +1528,7 @@ public class MassActivity extends Activity {
                 };
                 // ضغط مطوّل على النبذة (ملفي / ملف الآخر): ينسخ نصها
                 for (String[] bp : new String[][]{{"pBioRow", "pBioDisplay", "mine"}, {"otherBioRow", "otherBioDisplay", "other"}}) {
-                    final android.widget.LinearLayout row = v(bp[0]); final TextView txt = tv(bp[1]); final boolean mineBio = "mine".equals(bp[2]);
+                    final android.view.View row = v(bp[0]); final TextView txt = tv(bp[1]); final boolean mineBio = "mine".equals(bp[2]);
                     if (row == null || txt == null) continue;
                     row.setOnLongClickListener(vw -> {
                         String t = mineBio ? userBio : String.valueOf(txt.getText());
