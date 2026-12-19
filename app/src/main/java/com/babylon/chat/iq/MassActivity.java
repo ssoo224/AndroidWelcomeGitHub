@@ -5331,10 +5331,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
 
             void refreshChatsListNow() {
                 try {
-                    try { lastChatSig = ""; } catch (Throwable ignored) {}
-                    try { chatRowCache.clear(); } catch (Throwable ignored) {}
                     try { loadChats(); } catch (Throwable ignored) {}
-                    try { syncChats(); } catch (Throwable ignored) {}
                 } catch (Throwable ignored) {}
             }
 
