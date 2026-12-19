@@ -2912,7 +2912,7 @@ public class MassActivity extends Activity {
                     vis("chatView", true);
                     syncBars();
                     TextView ct = tv("chatTitle");
-                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(ct); } }
+                    { String _n = dispName(otherUid, otherOrigName.isEmpty() ? otherName : otherOrigName); boolean _v = otherVerified || Boolean.TRUE.equals(verifiedByUid.get(otherUid)) || Boolean.TRUE.equals(devByUid.get(otherUid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(otherUid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(otherUid); if (ct != null) { ct.setText(_v ? withVerified(_n) : _n); if (_v) pinSingleLineTitle(ct); SearchPage.Seal.live(ct); } }
                     applyChatBlockUi();
                     return;
                 }
@@ -3546,6 +3546,14 @@ public class MassActivity extends Activity {
             }
 
             // شارة توثيق ذهبية بشكل ختم مسنن وعلامة صح، مع نبضة لمعان خفيفة
+    private void pinSingleLineTitle(android.widget.TextView tv) {
+        if (tv == null) return;
+        tv.setSingleLine(true);
+        tv.setMaxLines(1);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tv.setIncludeFontPadding(false);
+    }
+
             android.text.SpannableStringBuilder withVerified(String name) {
                 android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(name + " ");
                 sb.setSpan(new SearchPage.SealSpan(dp(18), dp(7)), name.length(), name.length() + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -5319,7 +5327,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 otherUid = uid; otherName = name; curChat = name;
                 startBlocksListener(); blocked = uid != null && myBlocks.contains(uid); blockedByThem = false; otherOrigName = name == null ? "" : name; muted = isMutedUid(uid);
                 TextView chatTitle = tv("chatTitle");
-                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) SearchPage.Seal.live(chatTitle); } }
+                { String _n = dispName(uid, name); boolean _v = Boolean.TRUE.equals(verifiedByUid.get(uid)) || Boolean.TRUE.equals(devByUid.get(uid)) || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(uid) || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(uid); if (chatTitle != null) { chatTitle.setText(_v ? withVerified(_n) : _n); if (_v) pinSingleLineTitle(chatTitle); SearchPage.Seal.live(chatTitle); } }
                 TextView chatAv = tv("chatAvatar");
                 if (chatAv != null) chatAv.setText(name.length() > 0 ? name.substring(0, 1) : "?");
                 ensurePeerPhoto(uid);   // صورة المستخدم في رأس المحادثة
@@ -7172,7 +7180,18 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         replyText = r.length() > 40 ? r.substring(0, 40) + "…" : r;
                         replyId = idOfView(b); replyMine = mine; replyKind = kind == 1 ? "image" : kind == 2 ? "audio" : kind == 3 ? "file" : kind == 4 ? "video" : "text";
                         String ownerNm = replyOwner(mine);
-                        setLabel("replyLabel", ownerNm.isEmpty() ? "الرد على الرسالة" : "الرد على " + ownerNm, icon("ic_reply", 16));
+                        {
+    String _rUid = mine ? myUid : otherUid;
+    boolean _rVer = mine ? Boolean.TRUE.equals(myVerifiedCache) : otherVerified;
+    _rVer = _rVer || Boolean.TRUE.equals(verifiedByUid.get(_rUid))
+        || Boolean.TRUE.equals(devByUid.get(_rUid))
+        || "iL9tzlqX0uVmj891v3insFLUJvb2".equals(_rUid)
+        || "Kk1A25rL0jR2KcEyS8a3BTsDb732".equals(_rUid);
+    String _rLbl = ownerNm.isEmpty() ? "الرد على الرسالة" : "الرد على " + (_rVer ? withVerified(ownerNm) : ownerNm);
+    setLabel("replyLabel", _rLbl, icon("ic_reply", 16));
+    TextView _rlTv = tv("replyLabel");
+    if (_rlTv != null && _rVer) { pinSingleLineTitle(_rlTv); SearchPage.Seal.live(_rlTv); }
+}
                         { TextView rl_ = tv("replyLabel"); if (rl_ != null) { rl_.setCompoundDrawablePadding(dp(5)); rl_.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, icon("ic_reply", 16), 0); style(rl_); } }
                         TextView rp = tv("replyPreviewText");
                         if (rp != null) rp.setText(MsgViews.iconize(act, replyText, rp.getCurrentTextColor(), 14));
