@@ -1363,6 +1363,18 @@ public final class MsgViews {
             else if (!Tk.chatDark) qn.setTextColor(0xFF000000);   // نهاري: أسود من البداية (لا يظهر أبيض قبل تطبيق الوسم)
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
             nl.bottomMargin = dp(a, 2);
+            qn.setIncludeFontPadding(false);
+            if (!"أنت".equals(qName.trim())) {
+                try {
+                    android.graphics.drawable.Drawable _qd = SearchPage.Seal.drawable(a, dp(a, 13));
+                    if (_qd != null) {
+                        qn.setCompoundDrawablePadding(dp(a, 4));
+                        qn.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, _qd, null);
+                    }
+                } catch (Throwable _ignored) {
+                    try { SearchPage.Seal.live(qn); } catch (Throwable _ignored2) { }
+                }
+            }
             col.addView(qn, nl);
         }
         TextView q = new TextView(a);
