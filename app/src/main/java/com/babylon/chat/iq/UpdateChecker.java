@@ -222,7 +222,7 @@ final class UpdateChecker {
         card.setPadding(dp(act, 22), dp(act, 22), dp(act, 22), dp(act, 16));
         card.setBackground(shape(act, cSurface, 24, cBorder, 1.2f));
 
-        TextView icon = text(act, "🚀", 24, cText, false);
+        TextView icon = text(act, "", 24, cText, false);
         icon.setBackground(shape(act, dark ? 0x33C8991B : 0x22C8991B, 30, 0, 0));
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(act, 60), dp(act, 60));
         ip.gravity = Gravity.CENTER_HORIZONTAL;
