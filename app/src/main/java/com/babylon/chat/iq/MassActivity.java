@@ -4741,6 +4741,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         return true;
                     });
                     list.addView(row);
+                    try { applyChatEnhancementBadges(row, getChatId(myUid, fUid)); } catch (Throwable ignored) {}
                     if (rsig != null) { nextCache.put(rowUid, row); nextSigs.put(rowUid, rsig); }
                     style(row);
                     FontManager.applyTo(act, row);   // الخط يُطبَّق قبل أول قياس: كان يُطبَّق بعد إطار فيتغير عرض الوقت وتهتز ✓ مع كل تحديد
@@ -5327,6 +5328,74 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
 
 
             /* CHAT_ENHANCEMENTS_V1 */
+
+            void refreshChatsListNow() {
+                try {
+                    try { nextSigs.clear(); } catch (Throwable ignored) {}
+                    try { renderChatsList(); } catch (Throwable ignored) {}
+                } catch (Throwable ignored) {}
+            }
+
+            void applyChatEnhancementBadges(final android.view.ViewGroup row, final String chatId) {
+                try {
+                    if (row == null || chatId == null || chatId.isEmpty()) return;
+                    android.view.View old = row.findViewWithTag("ce_badge_strip");
+                    if (old != null) row.removeView(old);
+
+                    boolean pinned = ChatEnhancementsStore.isPinned(act, chatId);
+                    String muteLbl = ChatEnhancementsStore.muteLabel(act, chatId);
+                    String draft = ChatEnhancementsStore.getDraft(act, chatId);
+                    if (!pinned && muteLbl.isEmpty() && draft.isEmpty()) return;
+
+                    android.widget.LinearLayout strip = new android.widget.LinearLayout(act);
+                    strip.setTag("ce_badge_strip");
+                    strip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    strip.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    strip.setPadding(dp(6), dp(2), dp(6), dp(2));
+
+                    if (pinned) {
+                        android.widget.TextView pinTv = new android.widget.TextView(act);
+                        pinTv.setText("📌 مثبت");
+                        pinTv.setTextColor(0xFFEAB308);
+                        pinTv.setTextSize(10.5f);
+                        pinTv.setTypeface(pinTv.getTypeface(), android.graphics.Typeface.BOLD);
+                        pinTv.setPadding(dp(6), dp(1), dp(6), dp(1));
+                        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                        bg.setColor(0x26EAB308);
+                        bg.setCornerRadius(dp(8));
+                        pinTv.setBackground(bg);
+                        strip.addView(pinTv);
+                    }
+
+                    if (!muteLbl.isEmpty()) {
+                        android.widget.TextView muteTv = new android.widget.TextView(act);
+                        muteTv.setText("🔇 " + muteLbl);
+                        muteTv.setTextColor(0xFF94A3B8);
+                        muteTv.setTextSize(10.5f);
+                        muteTv.setPadding(dp(6), dp(1), dp(6), dp(1));
+                        strip.addView(muteTv);
+                    }
+
+                    if (!draft.isEmpty()) {
+                        android.widget.TextView drTv = new android.widget.TextView(act);
+                        String shortDraft = draft.length() > 18 ? draft.substring(0, 18) + "…" : draft;
+                        drTv.setText("مسودة: " + shortDraft);
+                        drTv.setTextColor(0xFFF59E0B);
+                        drTv.setTextSize(10.5f);
+                        strip.addView(drTv);
+                    }
+
+                    if (row.getChildCount() > 0) {
+                        android.view.View mid = row.getChildAt(Math.min(1, row.getChildCount() - 1));
+                        if (mid instanceof android.view.ViewGroup) {
+                            ((android.view.ViewGroup) mid).addView(strip);
+                            return;
+                        }
+                    }
+                    row.addView(strip);
+                } catch (Throwable ignored) {}
+            }
+
             void saveCurrentDraft() {
                 try {
                     if (currentChatId == null || currentChatId.isEmpty()) return;
@@ -5356,8 +5425,6 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
             void showChatQuickSheet(final String fName, final String fUid) {
                 try {
                     final String cid = getChatId(myUid, fUid);
-                    boolean pinned = ChatEnhancementsStore.isPinned(act, cid);
-                    String muteLbl = ChatEnhancementsStore.muteLabel(act, cid);
 
                     boolean dark = true;
                     try {
@@ -5395,7 +5462,6 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     panel.setPadding(dp(16), dp(12), dp(16), dp(24));
                     panel.setOnClickListener(v -> {});
 
-                    // مقبض علوي أنيق
                     android.view.View handle = new android.view.View(act);
                     android.graphics.drawable.GradientDrawable hBg = new android.graphics.drawable.GradientDrawable();
                     hBg.setColor(mutedCol);
@@ -5406,7 +5472,6 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     hLp.bottomMargin = dp(14);
                     panel.addView(handle, hLp);
 
-                    // عنوان المحادثة
                     android.widget.TextView title = new android.widget.TextView(act);
                     title.setText(fName == null || fName.isEmpty() ? "خيارات المحادثة" : fName);
                     title.setTextColor(textCol);
@@ -5415,84 +5480,115 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     title.setPadding(dp(4), 0, dp(4), dp(12));
                     panel.addView(title);
 
-                    java.util.ArrayList<String[]> opts = new java.util.ArrayList<>();
-                    opts.add(new String[]{"pin", pinned ? "إلغاء تثبيت المحادثة" : "تثبيت المحادثة", pinned ? "مثبتة حالياً" : "الحد الأقصى 3 محادثات", pinned ? "★" : "☆"});
-                    opts.add(new String[]{"m1", "كتم لمدة ساعة", "إيقاف الإشعارات مؤقتاً", "1h"});
-                    opts.add(new String[]{"m8", "كتم لمدة 8 ساعات", "مناسب للعمل أو النوم", "8h"});
-                    opts.add(new String[]{"m24", "كتم لمدة 24 ساعة", "يوم كامل بدون إزعاج", "24h"});
-                    if (!muteLbl.isEmpty()) {
-                        opts.add(new String[]{"unmute", "إلغاء الكتم", muteLbl, "🔔"});
-                    }
-                    opts.add(new String[]{"sel", "تحديد متعدد", "اختيار أكثر من محادثة", "☑"});
+                    final android.widget.LinearLayout listBox = new android.widget.LinearLayout(act);
+                    listBox.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    panel.addView(listBox);
 
-                    for (final String[] o : opts) {
-                        android.widget.LinearLayout item = new android.widget.LinearLayout(act);
-                        item.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                        item.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        item.setPadding(dp(14), dp(12), dp(14), dp(12));
+                    final Runnable[] rebuildRef = new Runnable[1];
+                    rebuildRef[0] = new Runnable() {
+                        @Override public void run() {
+                            listBox.removeAllViews();
+                            boolean pinned = ChatEnhancementsStore.isPinned(act, cid);
+                            String muteLbl = ChatEnhancementsStore.muteLabel(act, cid);
 
-                        android.graphics.drawable.GradientDrawable iBg = new android.graphics.drawable.GradientDrawable();
-                        iBg.setColor(rowBg);
-                        iBg.setCornerRadius(dp(16));
-                        iBg.setStroke(dp(1), "pin".equals(o[0]) && pinned ? 0x88EAB308 : strokeCol);
-                        item.setBackground(iBg);
-
-                        android.widget.LinearLayout tx = new android.widget.LinearLayout(act);
-                        tx.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-                        android.widget.TextView lbl = new android.widget.TextView(act);
-                        lbl.setText(o[1]);
-                        lbl.setTextColor("pin".equals(o[0]) && pinned ? goldCol : textCol);
-                        lbl.setTextSize(15f);
-                        lbl.setTypeface(lbl.getTypeface(), android.graphics.Typeface.BOLD);
-                        tx.addView(lbl);
-
-                        android.widget.TextView sub = new android.widget.TextView(act);
-                        sub.setText(o[2]);
-                        sub.setTextColor(mutedCol);
-                        sub.setTextSize(12f);
-                        tx.addView(sub);
-
-                        item.addView(tx, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
-
-                        android.widget.TextView badge = new android.widget.TextView(act);
-                        badge.setText(o[3]);
-                        badge.setTextColor("pin".equals(o[0]) ? goldCol : mutedCol);
-                        badge.setTextSize(14f);
-                        badge.setTypeface(badge.getTypeface(), android.graphics.Typeface.BOLD);
-                        item.addView(badge);
-
-                        android.widget.LinearLayout.LayoutParams iLp = new android.widget.LinearLayout.LayoutParams(-1, -2);
-                        iLp.bottomMargin = dp(8);
-                        panel.addView(item, iLp);
-
-                        item.setOnClickListener(v -> {
-                            dlg.dismiss();
-                            String actKey = o[0];
-                            if ("pin".equals(actKey)) {
-                                boolean nowPinned = ChatEnhancementsStore.togglePin(act, cid);
-                                if (!nowPinned && !ChatEnhancementsStore.isPinned(act, cid)) {
-                                    toast("الحد الأقصى 3 محادثات مثبتة");
-                                } else {
-                                    toast(nowPinned ? "تم تثبيت المحادثة" : "تم إلغاء التثبيت");
-                                }
-                            } else if ("m1".equals(actKey)) {
-                                ChatEnhancementsStore.setMuteForHours(act, cid, 1);
-                                toast("تم الكتم لمدة ساعة");
-                            } else if ("m8".equals(actKey)) {
-                                ChatEnhancementsStore.setMuteForHours(act, cid, 8);
-                                toast("تم الكتم لمدة 8 ساعات");
-                            } else if ("m24".equals(actKey)) {
-                                ChatEnhancementsStore.setMuteForHours(act, cid, 24);
-                                toast("تم الكتم لمدة 24 ساعة");
-                            } else if ("unmute".equals(actKey)) {
-                                ChatEnhancementsStore.setMuteForHours(act, cid, 0);
-                                toast("تم إلغاء الكتم");
-                            } else {
-                                if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
+                            java.util.ArrayList<String[]> opts = new java.util.ArrayList<>();
+                            opts.add(new String[]{
+                                "pin",
+                                pinned ? "إلغاء تثبيت المحادثة" : "تثبيت المحادثة",
+                                pinned ? "مثبتة في الأعلى" : "الحد الأقصى 3 محادثات",
+                                pinned ? "📌" : "☆"
+                            });
+                            opts.add(new String[]{"m1", "كتم لمدة ساعة", "إيقاف الإشعارات مؤقتاً", "1h"});
+                            opts.add(new String[]{"m8", "كتم لمدة 8 ساعات", "مناسب للعمل أو النوم", "8h"});
+                            opts.add(new String[]{"m24", "كتم لمدة 24 ساعة", "يوم كامل بدون إزعاج", "24h"});
+                            if (!muteLbl.isEmpty()) {
+                                opts.add(new String[]{"unmute", "إلغاء الكتم", muteLbl, "🔔"});
                             }
-                        });
-                    }
+                            opts.add(new String[]{"sel", "تحديد متعدد", "اختيار أكثر من محادثة", "☑"});
+
+                            for (final String[] o : opts) {
+                                android.widget.LinearLayout item = new android.widget.LinearLayout(act);
+                                item.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                                item.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                                item.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+                                android.graphics.drawable.GradientDrawable iBg = new android.graphics.drawable.GradientDrawable();
+                                iBg.setColor(rowBg);
+                                iBg.setCornerRadius(dp(16));
+                                boolean isPinActive = "pin".equals(o[0]) && pinned;
+                                boolean isMuteActive = "unmute".equals(o[0]);
+                                iBg.setStroke(dp(1), isPinActive ? 0x88EAB308 : strokeCol);
+                                item.setBackground(iBg);
+
+                                android.widget.LinearLayout tx = new android.widget.LinearLayout(act);
+                                tx.setOrientation(android.widget.LinearLayout.VERTICAL);
+
+                                android.widget.TextView lbl = new android.widget.TextView(act);
+                                lbl.setText(o[1]);
+                                lbl.setTextColor(isPinActive ? goldCol : (isMuteActive ? 0xFFF59E0B : textCol));
+                                lbl.setTextSize(15f);
+                                lbl.setTypeface(lbl.getTypeface(), android.graphics.Typeface.BOLD);
+                                tx.addView(lbl);
+
+                                android.widget.TextView sub = new android.widget.TextView(act);
+                                sub.setText(o[2]);
+                                sub.setTextColor(mutedCol);
+                                sub.setTextSize(12f);
+                                tx.addView(sub);
+
+                                item.addView(tx, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
+
+                                android.widget.TextView badge = new android.widget.TextView(act);
+                                badge.setText(o[3]);
+                                badge.setTextColor("pin".equals(o[0]) ? goldCol : mutedCol);
+                                badge.setTextSize(14f);
+                                badge.setTypeface(badge.getTypeface(), android.graphics.Typeface.BOLD);
+                                item.addView(badge);
+
+                                android.widget.LinearLayout.LayoutParams iLp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                                iLp.bottomMargin = dp(8);
+                                listBox.addView(item, iLp);
+
+                                item.setOnClickListener(v -> {
+                                    String actKey = o[0];
+                                    if ("pin".equals(actKey)) {
+                                        boolean nowPinned = ChatEnhancementsStore.togglePin(act, cid);
+                                        if (!nowPinned && !ChatEnhancementsStore.isPinned(act, cid)) {
+                                            toast("الحد الأقصى 3 محادثات مثبتة");
+                                        } else {
+                                            toast(nowPinned ? "تم تثبيت المحادثة" : "تم إلغاء التثبيت");
+                                        }
+                                        refreshChatsListNow();
+                                        rebuildRef[0].run();
+                                    } else if ("m1".equals(actKey)) {
+                                        ChatEnhancementsStore.setMuteForHours(act, cid, 1);
+                                        toast("تم الكتم لمدة ساعة");
+                                        refreshChatsListNow();
+                                        rebuildRef[0].run();
+                                    } else if ("m8".equals(actKey)) {
+                                        ChatEnhancementsStore.setMuteForHours(act, cid, 8);
+                                        toast("تم الكتم لمدة 8 ساعات");
+                                        refreshChatsListNow();
+                                        rebuildRef[0].run();
+                                    } else if ("m24".equals(actKey)) {
+                                        ChatEnhancementsStore.setMuteForHours(act, cid, 24);
+                                        toast("تم الكتم لمدة 24 ساعة");
+                                        refreshChatsListNow();
+                                        rebuildRef[0].run();
+                                    } else if ("unmute".equals(actKey)) {
+                                        ChatEnhancementsStore.setMuteForHours(act, cid, 0);
+                                        toast("تم إلغاء الكتم");
+                                        refreshChatsListNow();
+                                        rebuildRef[0].run();
+                                    } else {
+                                        dlg.dismiss();
+                                        if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
+                                    }
+                                });
+                            }
+                        }
+                    };
+                    rebuildRef[0].run();
 
                     android.widget.FrameLayout.LayoutParams pLp = new android.widget.FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM);
                     root.addView(panel, pLp);
