@@ -11090,52 +11090,58 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             void syncDualAccountSection() {
                 try {
                     saveCurrentAccountToDualStore();
-                    android.view.View anchor = v("devSection");
-                    if (anchor == null || !(anchor.getParent() instanceof android.view.ViewGroup)) return;
-                    android.view.ViewGroup container = (android.view.ViewGroup) anchor.getParent();
 
-                    // ابحث عن أقرب حاوية عمودية داخل settingsView لوضع الكارت في أعلى شيء
-                    android.view.ViewGroup targetParent = container;
-                    android.view.View cur = anchor;
-                    while (cur.getParent() instanceof android.view.ViewGroup) {
-                        android.view.ViewGroup gp = (android.view.ViewGroup) cur.getParent();
-                        if ("settingsView".equals(gp.getTag()) || gp.getId() == act.getResources().getIdentifier("settingsView", "id", act.getPackageName())) {
-                            targetParent = gp;
-                            break;
+                    android.view.ViewGroup targetParent = null;
+                    android.view.View sv = v("settingsView");
+                    if (sv instanceof android.view.ViewGroup) {
+                        android.view.ViewGroup svg = (android.view.ViewGroup) sv;
+                        if (svg.getChildCount() > 0 && svg.getChildAt(0) instanceof android.view.ViewGroup) {
+                            targetParent = (android.view.ViewGroup) svg.getChildAt(0);
+                        } else {
+                            targetParent = svg;
                         }
-                        if (gp instanceof android.widget.ScrollView && gp.getChildCount() > 0 && gp.getChildAt(0) instanceof android.view.ViewGroup) {
-                            targetParent = (android.view.ViewGroup) gp.getChildAt(0);
-                            break;
-                        }
-                        cur = gp;
                     }
+                    if (targetParent == null) {
+                        android.view.View anchor = v("devSection");
+                        if (anchor != null && anchor.getParent() instanceof android.view.ViewGroup) {
+                            android.view.ViewGroup gp = (android.view.ViewGroup) anchor.getParent();
+                            if (gp.getParent() instanceof android.view.ViewGroup) {
+                                targetParent = (android.view.ViewGroup) gp.getParent();
+                            } else {
+                                targetParent = gp;
+                            }
+                        }
+                    }
+                    if (targetParent == null) return;
 
-                    android.view.View existing = targetParent.findViewWithTag("dual_account_box_v1");
-                    if (existing != null) targetParent.removeView(existing);
-                    android.view.View existing2 = container.findViewWithTag("dual_account_box_v1");
-                    if (existing2 != null) container.removeView(existing2);
+                    android.view.View oldBox = targetParent.findViewWithTag("dual_account_box_v1");
+                    if (oldBox != null) targetParent.removeView(oldBox);
 
-                    boolean dark = (sp != null && sp.getBoolean("dark", true));
+                    boolean dark = (sp == null || sp.getBoolean("dark", true));
                     int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
                     int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
                     int textCol = dark ? 0xFFF1F5F9 : 0xFF0F172A;
                     int mutedCol = dark ? 0xFF94A3B8 : 0xFF64748B;
                     int accentCol = 0xFFEAB308;
 
-                    java.util.List<DualAccountStore.Slot> slots = DualAccountStore.list(act);
+                    java.util.List<DualAccountStore.Slot> slots = new java.util.ArrayList<>(DualAccountStore.list(act));
+                    if (slots.isEmpty() && myUid != null && !myUid.trim().isEmpty()) {
+                        String fallbackName = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : myUid;
+                        slots.add(new DualAccountStore.Slot(myUid, fallbackName, "", "", ""));
+                    }
                     String active = DualAccountStore.activeUid(act);
 
                     android.widget.LinearLayout wrap = new android.widget.LinearLayout(act);
                     wrap.setTag("dual_account_box_v1");
                     wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    wrap.setPadding(0, dp(4), 0, dp(10));
+                    wrap.setPadding(dp(12), dp(8), dp(12), dp(8));
 
                     android.widget.TextView hdr = new android.widget.TextView(act);
                     hdr.setText("الحسابات");
                     hdr.setTextSize(13f);
                     hdr.setTextColor(mutedCol);
                     hdr.setTypeface(hdr.getTypeface(), android.graphics.Typeface.BOLD);
-                    hdr.setPadding(dp(4), dp(4), dp(4), dp(8));
+                    hdr.setPadding(dp(4), dp(2), dp(4), dp(8));
                     wrap.addView(hdr);
 
                     android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
@@ -11146,14 +11152,14 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     android.widget.LinearLayout card = new android.widget.LinearLayout(act);
                     card.setOrientation(android.widget.LinearLayout.VERTICAL);
                     card.setBackground(cardBg);
-                    card.setPadding(dp(14), dp(8), dp(14), dp(8));
+                    card.setPadding(dp(14), dp(6), dp(14), dp(6));
 
-                    for (int i = 0; i < slots.size(); i++) {
+                    for (int i = 0; i < slots.size() && i < DualAccountStore.MAX_ACCOUNTS; i++) {
                         final DualAccountStore.Slot s = slots.get(i);
                         boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
 
                         android.widget.LinearLayout row = new android.widget.LinearLayout(act);
-                        ((android.widget.LinearLayout) row).setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setPadding(dp(4), dp(12), dp(4), dp(12));
 
@@ -11187,8 +11193,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         st.setTextSize(12f);
                         meta.addView(st);
 
-                        android.widget.LinearLayout.LayoutParams metaLp = new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
-                        row.addView(meta, metaLp);
+                        row.addView(meta, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
 
                         android.widget.TextView tag = new android.widget.TextView(act);
                         tag.setText(isCur ? "✓" : "⇄");
@@ -11226,8 +11231,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان (2/2)");
                     addTxt.setTextColor(canAdd ? textCol : mutedCol);
                     addTxt.setTextSize(14.5f);
-                    android.widget.LinearLayout.LayoutParams addLp = new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
-                    addRow.addView(addTxt, addLp);
+                    addRow.addView(addTxt, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
 
                     android.widget.TextView countTxt = new android.widget.TextView(act);
                     countTxt.setText(slots.size() + "/" + DualAccountStore.MAX_ACCOUNTS);
