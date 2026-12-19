@@ -4737,7 +4737,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     row.setOnClickListener(x -> { if (chatSelMode) toggleChatSel(fUid); else openChat(fName, fUid); });
                     row.setOnLongClickListener(x -> {
                         // لا نستدعي performHapticFeedback هنا: View يهتز تلقائياً عند إرجاع true من الضغط المطوّل (استدعاؤه يدوياً كان يسبّب اهتزازاً مزدوجاً)
-                        if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
+                        showChatQuickSheet(fName, fUid);
                         return true;
                     });
                     list.addView(row);
@@ -5325,6 +5325,81 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 } catch (Throwable ignored) { }
             }
 
+
+            /* CHAT_ENHANCEMENTS_V1 */
+            void saveCurrentDraft() {
+                try {
+                    if (currentChatId == null || currentChatId.isEmpty()) return;
+                    android.view.View iv = v("msgInput");
+                    if (iv instanceof android.widget.EditText) {
+                        String txt = ((android.widget.EditText) iv).getText().toString();
+                        ChatEnhancementsStore.saveDraft(act, currentChatId, txt);
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            void restoreCurrentDraft(String cid) {
+                try {
+                    if (cid == null || cid.isEmpty()) return;
+                    android.view.View iv = v("msgInput");
+                    if (iv instanceof android.widget.EditText) {
+                        String draft = ChatEnhancementsStore.getDraft(act, cid);
+                        android.widget.EditText et = (android.widget.EditText) iv;
+                        if (!draft.isEmpty() && et.getText().toString().trim().isEmpty()) {
+                            et.setText(draft);
+                            et.setSelection(draft.length());
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            void showChatQuickSheet(final String fName, final String fUid) {
+                try {
+                    final String cid = getChatId(myUid, fUid);
+                    boolean pinned = ChatEnhancementsStore.isPinned(act, cid);
+                    String muteLbl = ChatEnhancementsStore.muteLabel(act, cid);
+
+                    java.util.ArrayList<String> items = new java.util.ArrayList<>();
+                    items.add(pinned ? "إلغاء تثبيت المحادثة" : "تثبيت المحادثة (حد 3)");
+                    items.add("كتم لمدة ساعة");
+                    items.add("كتم لمدة 8 ساعات");
+                    items.add("كتم لمدة 24 ساعة");
+                    if (!muteLbl.isEmpty()) items.add("إلغاء الكتم (" + muteLbl + ")");
+                    items.add("تحديد متعدد");
+
+                    new android.app.AlertDialog.Builder(act)
+                        .setTitle(fName == null || fName.isEmpty() ? "خيارات المحادثة" : fName)
+                        .setItems(items.toArray(new String[0]), (dlg, which) -> {
+                            String pick = items.get(which);
+                            if (pick.startsWith("تثبيت") || pick.startsWith("إلغاء تثبيت")) {
+                                boolean nowPinned = ChatEnhancementsStore.togglePin(act, cid);
+                                if (!nowPinned && !ChatEnhancementsStore.isPinned(act, cid)) {
+                                    toast("الحد الأقصى 3 محادثات مثبتة");
+                                } else {
+                                    toast(nowPinned ? "تم تثبيت المحادثة" : "تم إلغاء التثبيت");
+                                }
+                            } else if (pick.contains("ساعة")) {
+                                ChatEnhancementsStore.setMuteForHours(act, cid, 1);
+                                toast("تم الكتم لمدة ساعة");
+                            } else if (pick.contains("8 ساعات")) {
+                                ChatEnhancementsStore.setMuteForHours(act, cid, 8);
+                                toast("تم الكتم لمدة 8 ساعات");
+                            } else if (pick.contains("24 ساعة")) {
+                                ChatEnhancementsStore.setMuteForHours(act, cid, 24);
+                                toast("تم الكتم لمدة 24 ساعة");
+                            } else if (pick.startsWith("إلغاء الكتم")) {
+                                ChatEnhancementsStore.setMuteForHours(act, cid, 0);
+                                toast("تم إلغاء الكتم");
+                            } else {
+                                if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
+                            }
+                        })
+                        .show();
+                } catch (Throwable ignored) {
+                    if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
+                }
+            }
+
             void openChat(String name, String uid) {
                 if (stories != null) stories.collapseNow();   // دخول محادثة يطوي القصص
                 if (chatSelMode) exitChatSel(false);
@@ -5341,7 +5416,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 if (chatSub != null) chatSub.setText("\u200B");
                 listenChatPresence(uid);
                 clearSel();
-                if (!currentChatId.isEmpty()) stashSession();   // انتقال مباشر من محادثة مفتوحة: تبقى فقاعاتها كما هي
+                saveCurrentDraft(); if (!currentChatId.isEmpty()) stashSession();   // انتقال مباشر من محادثة مفتوحة: تبقى فقاعاتها كما هي
                 LinearLayout msgArea = (LinearLayout) v("messagesArea");
                 if (msgArea != null) { msgArea.removeAllViews(); msgArea.animate().cancel(); msgArea.setAlpha(1f); }
                 renderedMsgIds.clear(); lastDayKey = ""; daySeps.clear(); msgViewsById.clear(); msgMeta.clear();
@@ -5366,7 +5441,8 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 // بعد رسم أول إطار فعلاً (Choreographer) لا مجرد post: كان قراءة الخزن ورسم 50 فقاعة يحجبان الخيط الرئيسي فتبقى القائمة معلّقة قبل الدخول
                 final int gen = ++openGen;
                 uiH.post(() -> { if (gen == openGen && openCid.equals(currentChatId)) loadMessages(openCid); });   // فوراً: القراءة المحلية في خيط خلفي أصلاً
-                restoreRecording(currentChatId);   // تعود الصوتية المسجّلة إن وُجدت
+                restoreRecording(currentChatId);
+                restoreCurrentDraft(currentChatId);   // تعود الصوتية المسجّلة إن وُجدت
                 listenPins(currentChatId);
                 vis("chatView", true);
                 wideShowPh(false);
@@ -11073,188 +11149,6 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
             }
 
             void syncDevVisibility() { try { vis("devSection", isDeveloper()); } catch (Throwable ignored) { } }
-
-catch (Throwable ignored) {}
-            }
- else {
-                            targetParent = svg;
-                        }
-                    }
-                    if (targetParent == null) return;
-
-
-                    int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
-                    int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
-                    int textCol = dark ? 0xFFF1F5F9 : 0xFF0F172A;
-                    int mutedCol = dark ? 0xFF94A3B8 : 0xFF64748B;
-                    int accentCol = 0xFFEAB308;
-
-                    if (slots.isEmpty() && myUid != null && !myUid.trim().isEmpty()) {
-                        String fallbackName = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : myUid;
-                    }
-
-                    android.widget.LinearLayout wrap = new android.widget.LinearLayout(act);
-                    wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    wrap.setPadding(dp(12), dp(8), dp(12), dp(8));
-
-                    android.widget.TextView hdr = new android.widget.TextView(act);
-                    hdr.setText("الحسابات");
-                    hdr.setTextSize(13f);
-                    hdr.setTextColor(mutedCol);
-                    hdr.setTypeface(hdr.getTypeface(), android.graphics.Typeface.BOLD);
-                    hdr.setPadding(dp(4), dp(2), dp(4), dp(8));
-                    wrap.addView(hdr);
-
-                    android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
-                    cardBg.setColor(bgCard);
-                    cardBg.setCornerRadius(dp(18));
-                    cardBg.setStroke(dp(1), strokeCol);
-
-                    android.widget.LinearLayout card = new android.widget.LinearLayout(act);
-                    card.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    card.setBackground(cardBg);
-                    card.setPadding(dp(14), dp(6), dp(14), dp(6));
-
-                        boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
-
-                        android.widget.LinearLayout row = new android.widget.LinearLayout(act);
-                        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        row.setPadding(dp(4), dp(12), dp(4), dp(12));
-
-                        android.widget.ImageView avImg = new android.widget.ImageView(act);
-                        avImg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                        android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
-                        badge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                        badge.setColor(isCur ? accentCol : (dark ? 0xFF243044 : 0xFFE2E8F0));
-                        avImg.setBackground(badge);
-                        avImg.setClipToOutline(true);
-                        avImg.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                            @Override public void getOutline(android.view.View view, android.graphics.Outline outline) {
-                                outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                            }
-                        });
-                        if (isCur && photoBmp != null) {
-                            avImg.setImageBitmap(photoBmp);
-                        } else if (s.photo != null && !s.photo.isEmpty()) {
-                            try {
-                                byte[] dec = android.util.Base64.decode(s.photo, android.util.Base64.DEFAULT);
-                                android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(dec, 0, dec.length);
-                                if (bm != null) avImg.setImageBitmap(bm);
-                            } catch (Throwable ignored) {}
-                        }
-                        row.addView(avImg, new android.widget.LinearLayout.LayoutParams(dp(42), dp(42)));
-
-                        android.widget.LinearLayout meta = new android.widget.LinearLayout(act);
-                        meta.setOrientation(android.widget.LinearLayout.VERTICAL);
-                        meta.setPadding(dp(12), 0, dp(8), 0);
-
-                        android.widget.LinearLayout nameRow = new android.widget.LinearLayout(act);
-                        nameRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                        nameRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                        android.widget.TextView nm = new android.widget.TextView(act);
-                        nm.setText(s.name.isEmpty() ? s.uid : s.name);
-                        nm.setTextColor(textCol);
-                        nm.setTextSize(15f);
-                        nm.setTypeface(nm.getTypeface(), android.graphics.Typeface.BOLD);
-                        nameRow.addView(nm);
-                        if (s.verified) {
-                            android.widget.TextView vBadge = new android.widget.TextView(act);
-                            vBadge.setText(" ✓");
-                            vBadge.setTextColor(0xFF0EA5E9);
-                            vBadge.setTextSize(14f);
-                            vBadge.setTypeface(vBadge.getTypeface(), android.graphics.Typeface.BOLD);
-                            nameRow.addView(vBadge);
-                        }
-                        meta.addView(nameRow);
-
-                        android.widget.TextView st = new android.widget.TextView(act);
-                        st.setText(isCur ? "الحساب النشط" : (s.customToken != null && !s.customToken.isEmpty() ? "تبديل فوري" : "اضغط للتبديل"));
-                        st.setTextColor(isCur ? accentCol : mutedCol);
-                        st.setTextSize(12f);
-                        meta.addView(st);
-
-                        row.addView(meta, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
-
-                        android.widget.TextView tag = new android.widget.TextView(act);
-                        tag.setText(isCur ? "✓" : "⇄");
-                        tag.setTextColor(isCur ? accentCol : mutedCol);
-                        tag.setTextSize(16f);
-                        row.addView(tag);
-
-                        row.setOnClickListener(view -> {
-                            if (isCur) {
-                                android.widget.Toast.makeText(act, "هذا هو الحساب النشط حالياً", android.widget.Toast.LENGTH_SHORT).show();
-                                return;
-                            }
-                            try { AppSettings.setActiveUid(s.uid); } catch (Throwable ignored) {}
-                            if (s.customToken != null && !s.customToken.isEmpty() && mAuth != null) {
-                                mAuth.signInWithCustomToken(s.customToken)
-                                    .addOnSuccessListener(authResult -> {
-                                        android.content.Intent it = new android.content.Intent(act, act.getClass());
-                                        it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        act.finish();
-                                        act.startActivity(it);
-                                    })
-                                    .addOnFailureListener(err -> {
-                                        try { mAuth.signOut(); } catch (Throwable ignored) {}
-                                        android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
-                                        it.putExtra("switch_uid", s.uid);
-                                        it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        act.finish();
-                                        act.startActivity(it);
-                                    });
-                                return;
-                            }
-                            try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
-                            android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
-                            it.putExtra("switch_uid", s.uid);
-                            it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                            act.finish();
-                            act.startActivity(it);
-                        });
-                        card.addView(row);
-
-                        android.view.View div = new android.view.View(act);
-                        div.setBackgroundColor(strokeCol);
-                        card.addView(div, new android.widget.LinearLayout.LayoutParams(-1, dp(1)));
-                    }
-
-                    android.widget.LinearLayout addRow = new android.widget.LinearLayout(act);
-                    addRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-                    addRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    addRow.setPadding(dp(4), dp(12), dp(4), dp(12));
-
-                    android.widget.TextView addTxt = new android.widget.TextView(act);
-                    addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان");
-                    addTxt.setTextColor(canAdd ? textCol : mutedCol);
-                    addTxt.setTextSize(14.5f);
-                    addRow.addView(addTxt, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
-
-                    android.widget.TextView countTxt = new android.widget.TextView(act);
-                    countTxt.setTextColor(mutedCol);
-                    countTxt.setTextSize(12.5f);
-                    addRow.addView(countTxt);
-
-                    addRow.setEnabled(canAdd);
-                    addRow.setAlpha(canAdd ? 1f : 0.6f);
-                    if (canAdd) {
-                        addRow.setOnClickListener(view -> {
-                            try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
-                            android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
-                            it.putExtra("add_second_account", true);
-                            it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                            act.finish();
-                            act.startActivity(it);
-                        });
-                    }
-                    card.addView(addRow);
-
-                    wrap.addView(card);
-                    targetParent.addView(wrap, 0);
-                } catch (Throwable ignored) {}
-            }
-
 
             TextView devRow(LinearLayout card, String label, final String value, boolean copy) {
                 LinearLayout r = new LinearLayout(act);
