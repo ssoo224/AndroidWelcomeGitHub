@@ -11072,7 +11072,88 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 try { return mAuth != null && mAuth.getCurrentUser() != null && DevAccess.isDevEmail(mAuth.getCurrentUser().getEmail()); } catch (Throwable e) { return false; }
             }
 
-            void syncDevVisibility() { try { vis("devSection", isDeveloper()); } catch (Throwable ignored) { } }
+            void syncDevVisibility() { try { vis("devSection", isDeveloper()); syncDualAccountSection(); } catch (Throwable ignored) { } }
+
+            /* DUAL_ACCOUNT_HOOKS_V1 */
+            void saveCurrentAccountToDualStore() {
+                try {
+                    if (myUid == null || myUid.trim().isEmpty()) return;
+                    String email = "";
+                    try { if (mAuth != null && mAuth.getCurrentUser() != null && mAuth.getCurrentUser().getEmail() != null) email = mAuth.getCurrentUser().getEmail(); } catch (Throwable ignored) {}
+                    String name = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : email;
+                    String handle = (userUsername != null) ? userUsername.trim() : "";
+                    DualAccountStore.Slot slot = new DualAccountStore.Slot(myUid, name, handle, "", "");
+                    DualAccountStore.saveOrUpdate(act, slot, true);
+                } catch (Throwable ignored) {}
+            }
+
+            void syncDualAccountSection() {
+                try {
+                    saveCurrentAccountToDualStore();
+                    android.view.View anchor = v("devSection");
+                    if (anchor == null || !(anchor.getParent() instanceof android.view.ViewGroup)) return;
+                    android.view.ViewGroup parent = (android.view.ViewGroup) anchor.getParent();
+                    android.view.View existing = parent.findViewWithTag("dual_account_box_v1");
+                    if (existing != null) parent.removeView(existing);
+
+                    android.widget.LinearLayout box = new android.widget.LinearLayout(act);
+                    box.setTag("dual_account_box_v1");
+                    box.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    box.setPadding(dp(12), dp(8), dp(12), dp(8));
+
+                    java.util.List<DualAccountStore.Slot> slots = DualAccountStore.list(act);
+                    String active = DualAccountStore.activeUid(act);
+
+                    android.widget.TextView title = new android.widget.TextView(act);
+                    title.setText("الحسابات (" + slots.size() + "/" + DualAccountStore.MAX_ACCOUNTS + ")");
+                    title.setTextSize(13f);
+                    title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+                    box.addView(title);
+
+                    for (final DualAccountStore.Slot s : slots) {
+                        android.widget.Button btn = new android.widget.Button(act);
+                        boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
+                        String label = (isCur ? "● " : "⇄ ") + (s.name.isEmpty() ? s.uid : s.name) + (isCur ? " (الحالي)" : " — تبديل");
+                        btn.setText(label);
+                        btn.setAllCaps(false);
+                        btn.setOnClickListener(view -> {
+                            if (isCur) {
+                                android.widget.Toast.makeText(act, "هذا هو الحساب النشط حالياً", android.widget.Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            DualAccountStore.saveOrUpdate(act, s, true);
+                            try { AppSettings.setActiveUid(s.uid); } catch (Throwable ignored) {}
+                            try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
+                            android.content.Intent it = act.getIntent();
+                            act.finish();
+                            act.startActivity(it);
+                        });
+                        box.addView(btn);
+                    }
+
+                    android.widget.Button addBtn = new android.widget.Button(act);
+                    if (DualAccountStore.canAddMore(act)) {
+                        addBtn.setText("+ إضافة حساب ثانٍ");
+                        addBtn.setAllCaps(false);
+                        addBtn.setOnClickListener(view -> {
+                            try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
+                            android.content.Intent it = act.getIntent();
+                            it.putExtra("add_second_account", true);
+                            act.finish();
+                            act.startActivity(it);
+                        });
+                    } else {
+                        addBtn.setText("الحد الأقصى حسابان (2/2)");
+                        addBtn.setEnabled(false);
+                        addBtn.setAllCaps(false);
+                    }
+                    box.addView(addBtn);
+
+                    int idx = parent.indexOfChild(anchor);
+                    parent.addView(box, Math.max(0, idx));
+                } catch (Throwable ignored) {}
+            }
+
 
             TextView devRow(LinearLayout card, String label, final String value, boolean copy) {
                 LinearLayout r = new LinearLayout(act);
@@ -11433,6 +11514,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                 try { Sessions.removeSelf(act, myUid); } catch (Throwable ignored) { }   // جلسة هذا الجهاز تُحذف عند الخروج
                 Tk.chatPal = null;
                 AppSettings.setActiveUid("guest");
+
+                try {
+                    DualAccountStore.Slot nextSlot = DualAccountStore.removeAndPickNext(act, myUid);
+                    if (nextSlot != null && !nextSlot.uid.isEmpty()) {
+                        try { AppSettings.setActiveUid(nextSlot.uid); } catch (Throwable ignored) { }
+                    }
+                } catch (Throwable ignored) { }
                 mAuth.signOut();
                 sp.edit().putBoolean("logged", false).apply();
                 Intent out = new Intent(act, Main2Activity.class);
