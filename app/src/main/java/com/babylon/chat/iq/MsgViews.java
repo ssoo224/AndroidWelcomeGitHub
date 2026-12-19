@@ -1364,10 +1364,7 @@ public final class MsgViews {
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
             nl.bottomMargin = dp(a, 2);
             qn.setIncludeFontPadding(false);
-            if (!"أنت".equals(qName.trim())) {
-                try { SearchPage.Seal.live(qn); } catch (Throwable _ignored) { }
-                }
-            }
+            if (!"أنت".equals(qName.trim())) { SearchPage.Seal.live(qn); }
             col.addView(qn, nl);
         }
         TextView q = new TextView(a);
