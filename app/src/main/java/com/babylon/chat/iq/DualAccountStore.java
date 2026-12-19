@@ -17,13 +17,17 @@ public final class DualAccountStore {
         public final String uid;
         public final String name;
         public final String handle;
+        public final String photo;
+        public final boolean verified;
         public final String token;
         public final String sessionJson;
 
-        public Slot(String uid, String name, String handle, String token, String sessionJson) {
+        public Slot(String uid, String name, String handle, String photo, boolean verified, String token, String sessionJson) {
             this.uid = uid == null ? "" : uid.trim();
             this.name = name == null ? "" : name.trim();
             this.handle = handle == null ? "" : handle.trim();
+            this.photo = photo == null ? "" : photo.trim();
+            this.verified = verified;
             this.token = token == null ? "" : token;
             this.sessionJson = sessionJson == null ? "" : sessionJson;
         }
@@ -33,6 +37,8 @@ public final class DualAccountStore {
             o.put("uid", uid);
             o.put("name", name);
             o.put("handle", handle);
+            o.put("photo", photo);
+            o.put("verified", verified);
             o.put("token", token);
             o.put("sessionJson", sessionJson);
             return o;
@@ -43,6 +49,8 @@ public final class DualAccountStore {
                 o.optString("uid", ""),
                 o.optString("name", ""),
                 o.optString("handle", ""),
+                o.optString("photo", ""),
+                o.optBoolean("verified", false),
                 o.optString("token", ""),
                 o.optString("sessionJson", "")
             );
@@ -86,7 +94,9 @@ public final class DualAccountStore {
         boolean replaced = false;
         for (Slot s : cur) {
             if (s.uid.equals(incoming.uid)) {
-                next.add(incoming);
+                String p = !incoming.photo.isEmpty() ? incoming.photo : s.photo;
+                boolean v = incoming.verified || s.verified;
+                next.add(new Slot(incoming.uid, incoming.name, incoming.handle, p, v, incoming.token, incoming.sessionJson));
                 replaced = true;
             } else {
                 next.add(s);
