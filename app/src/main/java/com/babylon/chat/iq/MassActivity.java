@@ -4754,12 +4754,12 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                             tk.setTextColor("✓✓".equals(ticks) ? 0xFFEAB308 : 0xFF94A3B8);
                             tk.setPadding(dp(4), 0, dp(4), 0);
                             if (row.getChildCount() > 0 && row.getChildAt(Math.min(1, row.getChildCount() - 1)) instanceof android.view.ViewGroup) {
-                                android.view.ViewGroup mid = (android.view.ViewGroup) row.getChildAt(Math.min(1, row.getChildCount() - 1));
-                                android.view.View badgeStrip = mid.findViewWithTag("ce_badge_strip");
+                                android.view.ViewGroup ceMid = (android.view.ViewGroup) row.getChildAt(Math.min(1, row.getChildCount() - 1));
+                                android.view.View badgeStrip = ceMid.findViewWithTag("ce_badge_strip");
                                 if (badgeStrip instanceof android.view.ViewGroup) {
                                     ((android.view.ViewGroup) badgeStrip).addView(tk, 0);
                                 } else {
-                                    mid.addView(tk);
+                                    ceMid.addView(tk);
                                 }
                             }
                         }
@@ -5354,11 +5354,21 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
             String resolveReceiptTicks(final String chatId, final String otherUid) {
                 try {
                     if (myUid == null || myUid.isEmpty() || chatId == null || chatId.isEmpty()) return "";
-                    java.util.Map<String, Object> m = null;
-                    try {
-                        Object raw = lastChatMetaById.get(chatId);
-                        if (raw instanceof java.util.Map) m = (java.util.Map<String, Object>) raw;
-                    } catch (Throwable ignored) {}
+                    java.util.Map<?, ?> m = null;
+                    for (String fname : new String[]{"lastChatMetaById", "chatMetaById", "lastMsgByChat", "chatLastMeta", "lastMsgMeta"}) {
+                        try {
+                            java.lang.reflect.Field f = this.getClass().getDeclaredField(fname);
+                            f.setAccessible(true);
+                            Object val = f.get(this);
+                            if (val instanceof java.util.Map) {
+                                Object entry = ((java.util.Map<?, ?>) val).get(chatId);
+                                if (entry instanceof java.util.Map) {
+                                    m = (java.util.Map<?, ?>) entry;
+                                    break;
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                    }
                     if (m == null) return "";
                     Object senderObj = m.get("lastSender");
                     if (senderObj == null) senderObj = m.get("senderId");
