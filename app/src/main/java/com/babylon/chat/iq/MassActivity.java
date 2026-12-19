@@ -11082,7 +11082,9 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     try { if (mAuth != null && mAuth.getCurrentUser() != null && mAuth.getCurrentUser().getEmail() != null) email = mAuth.getCurrentUser().getEmail(); } catch (Throwable ignored) {}
                     String name = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : email;
                     String handle = (userUsername != null) ? userUsername.trim() : "";
-                    DualAccountStore.Slot slot = new DualAccountStore.Slot(myUid, name, handle, "", "");
+                    String photo = (userPhoto != null) ? userPhoto.trim() : "";
+                    boolean verified = Boolean.TRUE.equals(myVerifiedCache);
+                    DualAccountStore.Slot slot = new DualAccountStore.Slot(myUid, name, handle, photo, verified, "", "");
                     DualAccountStore.saveOrUpdate(act, slot, true);
                 } catch (Throwable ignored) {}
             }
@@ -11101,23 +11103,12 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                             targetParent = svg;
                         }
                     }
-                    if (targetParent == null) {
-                        android.view.View anchor = v("devSection");
-                        if (anchor != null && anchor.getParent() instanceof android.view.ViewGroup) {
-                            android.view.ViewGroup gp = (android.view.ViewGroup) anchor.getParent();
-                            if (gp.getParent() instanceof android.view.ViewGroup) {
-                                targetParent = (android.view.ViewGroup) gp.getParent();
-                            } else {
-                                targetParent = gp;
-                            }
-                        }
-                    }
                     if (targetParent == null) return;
 
                     android.view.View oldBox = targetParent.findViewWithTag("dual_account_box_v1");
                     if (oldBox != null) targetParent.removeView(oldBox);
 
-                    boolean dark = (sp == null || sp.getBoolean("dark", true));
+                    boolean dark = (sp != null && sp.getBoolean("dark", false));
                     int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
                     int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
                     int textCol = dark ? 0xFFF1F5F9 : 0xFF0F172A;
@@ -11127,7 +11118,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     java.util.List<DualAccountStore.Slot> slots = new java.util.ArrayList<>(DualAccountStore.list(act));
                     if (slots.isEmpty() && myUid != null && !myUid.trim().isEmpty()) {
                         String fallbackName = (userName != null && !userName.trim().isEmpty()) ? userName.trim() : myUid;
-                        slots.add(new DualAccountStore.Slot(myUid, fallbackName, "", "", ""));
+                        slots.add(new DualAccountStore.Slot(myUid, fallbackName, "", userPhoto, Boolean.TRUE.equals(myVerifiedCache), "", ""));
                     }
                     String active = DualAccountStore.activeUid(act);
 
@@ -11163,29 +11154,51 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setPadding(dp(4), dp(12), dp(4), dp(12));
 
+                        android.widget.ImageView avImg = new android.widget.ImageView(act);
+                        avImg.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
                         android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
                         badge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
                         badge.setColor(isCur ? accentCol : (dark ? 0xFF243044 : 0xFFE2E8F0));
-
-                        android.widget.TextView av = new android.widget.TextView(act);
-                        av.setGravity(android.view.Gravity.CENTER);
-                        String initial = (s.name != null && !s.name.isEmpty()) ? s.name.substring(0, 1).toUpperCase() : "A";
-                        av.setText(initial);
-                        av.setTextColor(isCur ? 0xFF111827 : textCol);
-                        av.setTextSize(14f);
-                        av.setTypeface(av.getTypeface(), android.graphics.Typeface.BOLD);
-                        av.setBackground(badge);
-                        row.addView(av, new android.widget.LinearLayout.LayoutParams(dp(38), dp(38)));
+                        avImg.setBackground(badge);
+                        avImg.setClipToOutline(true);
+                        avImg.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                            @Override public void getOutline(android.view.View view, android.graphics.Outline outline) {
+                                outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                            }
+                        });
+                        if (isCur && photoBmp != null) {
+                            avImg.setImageBitmap(photoBmp);
+                        } else if (s.photo != null && !s.photo.isEmpty()) {
+                            try {
+                                byte[] dec = android.util.Base64.decode(s.photo, android.util.Base64.DEFAULT);
+                                android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(dec, 0, dec.length);
+                                if (bm != null) avImg.setImageBitmap(bm);
+                            } catch (Throwable ignored) {}
+                        }
+                        row.addView(avImg, new android.widget.LinearLayout.LayoutParams(dp(42), dp(42)));
 
                         android.widget.LinearLayout meta = new android.widget.LinearLayout(act);
                         meta.setOrientation(android.widget.LinearLayout.VERTICAL);
                         meta.setPadding(dp(12), 0, dp(8), 0);
+
+                        android.widget.LinearLayout nameRow = new android.widget.LinearLayout(act);
+                        nameRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                        nameRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         android.widget.TextView nm = new android.widget.TextView(act);
                         nm.setText(s.name.isEmpty() ? s.uid : s.name);
                         nm.setTextColor(textCol);
                         nm.setTextSize(15f);
                         nm.setTypeface(nm.getTypeface(), android.graphics.Typeface.BOLD);
-                        meta.addView(nm);
+                        nameRow.addView(nm);
+                        if (s.verified) {
+                            android.widget.TextView vBadge = new android.widget.TextView(act);
+                            vBadge.setText(" ✓");
+                            vBadge.setTextColor(0xFF0EA5E9);
+                            vBadge.setTextSize(14f);
+                            vBadge.setTypeface(vBadge.getTypeface(), android.graphics.Typeface.BOLD);
+                            nameRow.addView(vBadge);
+                        }
+                        meta.addView(nameRow);
 
                         android.widget.TextView st = new android.widget.TextView(act);
                         st.setText(isCur ? "الحساب النشط" : "اضغط للتبديل");
@@ -11228,13 +11241,13 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
 
                     boolean canAdd = DualAccountStore.canAddMore(act);
                     android.widget.TextView addTxt = new android.widget.TextView(act);
-                    addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان (2/2)");
+                    addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان");
                     addTxt.setTextColor(canAdd ? textCol : mutedCol);
                     addTxt.setTextSize(14.5f);
                     addRow.addView(addTxt, new android.widget.LinearLayout.LayoutParams(0, -2, 1f));
 
                     android.widget.TextView countTxt = new android.widget.TextView(act);
-                    countTxt.setText(slots.size() + "/" + DualAccountStore.MAX_ACCOUNTS);
+                    countTxt.setText(slots.size() + " / " + DualAccountStore.MAX_ACCOUNTS);
                     countTxt.setTextColor(mutedCol);
                     countTxt.setTextSize(12.5f);
                     addRow.addView(countTxt);
