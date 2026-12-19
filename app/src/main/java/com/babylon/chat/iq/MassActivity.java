@@ -4745,7 +4745,11 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         String cidR = getChatId(myUid, fUid);
                         applyChatEnhancementBadges(row, cidR);
                         String ticks = resolveReceiptTicks(cidR, fUid);
-                        if (!ticks.isEmpty() && row.findViewWithTag("ce_tick_badge") == null) {
+                        android.view.View oldTk = row.findViewWithTag("ce_tick_badge");
+                        if (oldTk != null && oldTk.getParent() instanceof android.view.ViewGroup) {
+                            ((android.view.ViewGroup) oldTk.getParent()).removeView(oldTk);
+                        }
+                        if (!ticks.isEmpty()) {
                             android.widget.TextView tk = new android.widget.TextView(act);
                             tk.setTag("ce_tick_badge");
                             tk.setText(ticks);
@@ -5372,6 +5376,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     if (m == null) return "";
                     Object senderObj = m.get("lastSender");
                     if (senderObj == null) senderObj = m.get("senderId");
+                    if (senderObj == null) return "";
                     if (!myUid.equals(String.valueOf(senderObj))) return "";
 
                     boolean seen = false;
