@@ -669,10 +669,10 @@ final class UpdateChecker {
                 p.setColor(0xFFC59B27);
                 android.graphics.Path star = new android.graphics.Path();
                 star.moveTo(cx, cy - r);
-                star.quadraticTo(cx, cy, cx + r, cy);
-                star.quadraticTo(cx, cy, cx, cy + r);
-                star.quadraticTo(cx, cy, cx - r, cy);
-                star.quadraticTo(cx, cy, cx, cy - r);
+                star.quadTo(cx, cy, cx + r, cy);
+                star.quadTo(cx, cy, cx, cy + r);
+                star.quadTo(cx, cy, cx - r, cy);
+                star.quadTo(cx, cy, cx, cy - r);
                 star.close();
                 c.drawPath(star, p);
             }
