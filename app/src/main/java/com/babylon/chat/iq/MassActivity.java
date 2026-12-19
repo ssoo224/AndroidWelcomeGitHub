@@ -4737,7 +4737,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     row.setOnClickListener(x -> { if (chatSelMode) toggleChatSel(fUid); else openChat(fName, fUid); });
                     row.setOnLongClickListener(x -> {
                         // لا نستدعي performHapticFeedback هنا: View يهتز تلقائياً عند إرجاع true من الضغط المطوّل (استدعاؤه يدوياً كان يسبّب اهتزازاً مزدوجاً)
-                        showChatQuickSheet(fName, fUid);
+                        if (!chatSelMode) enterChatSel(fUid); else toggleChatSel(fUid);
                         return true;
                     });
                     list.addView(row);
@@ -5408,6 +5408,39 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                 } catch (Throwable ignored) {}
             }
 
+            android.graphics.drawable.Drawable pinVectorDrawable(int color, int sizeDp) {
+                final float s = dp(sizeDp);
+                return new android.graphics.drawable.Drawable() {
+                    @Override public void draw(android.graphics.Canvas c) {
+                        android.graphics.Rect b = getBounds();
+                        float cx = b.exactCenterX(), cy = b.exactCenterY();
+                        float r = Math.min(b.width(), b.height()) * 0.42f;
+                        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                        paint.setColor(color);
+                        paint.setStyle(android.graphics.Paint.Style.STROKE);
+                        paint.setStrokeWidth(Math.max(2f, r * 0.22f));
+                        paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                        paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+
+                        c.save();
+                        c.rotate(-35f, cx, cy);
+                        // رأس الدبوس
+                        android.graphics.RectF head = new android.graphics.RectF(cx - r * 0.42f, cy - r * 0.82f, cx + r * 0.42f, cy - r * 0.15f);
+                        c.drawRoundRect(head, r * 0.2f, r * 0.2f, paint);
+                        // قاعدة الدبوس
+                        c.drawLine(cx - r * 0.65f, cy - r * 0.15f, cx + r * 0.65f, cy - r * 0.15f, paint);
+                        // إبرة التثبيت
+                        c.drawLine(cx, cy - r * 0.15f, cx, cy + r * 0.88f, paint);
+                        c.restore();
+                    }
+                    @Override public void setAlpha(int a) {}
+                    @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+                    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+                    @Override public int getIntrinsicWidth() { return (int) s; }
+                    @Override public int getIntrinsicHeight() { return (int) s; }
+                };
+            }
+
             void applyChatEnhancementBadges(final android.view.ViewGroup row, final String chatId) {
                 try {
                     if (row == null || chatId == null || chatId.isEmpty()) return;
@@ -5415,37 +5448,28 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     if (old != null) row.removeView(old);
 
                     boolean pinned = ChatEnhancementsStore.isPinned(act, chatId);
-                    String muteLbl = ChatEnhancementsStore.muteLabel(act, chatId);
                     String draft = ChatEnhancementsStore.getDraft(act, chatId);
-                    if (!pinned && muteLbl.isEmpty() && draft.isEmpty()) return;
+                    if (!pinned && draft.isEmpty()) return;
 
                     android.widget.LinearLayout strip = new android.widget.LinearLayout(act);
                     strip.setTag("ce_badge_strip");
                     strip.setOrientation(android.widget.LinearLayout.HORIZONTAL);
                     strip.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    strip.setPadding(dp(6), dp(2), dp(6), dp(2));
+                    strip.setPadding(dp(4), dp(2), dp(4), dp(2));
 
                     if (pinned) {
+                        android.widget.ImageView pinIc = new android.widget.ImageView(act);
+                        pinIc.setImageDrawable(pinVectorDrawable(0xFFEAB308, 15));
+                        android.widget.LinearLayout.LayoutParams icLp = new android.widget.LinearLayout.LayoutParams(dp(15), dp(15));
+                        icLp.rightMargin = dp(4);
+                        strip.addView(pinIc, icLp);
+
                         android.widget.TextView pinTv = new android.widget.TextView(act);
-                        pinTv.setText("📌 مثبت");
+                        pinTv.setText("مثبت");
                         pinTv.setTextColor(0xFFEAB308);
                         pinTv.setTextSize(10.5f);
                         pinTv.setTypeface(pinTv.getTypeface(), android.graphics.Typeface.BOLD);
-                        pinTv.setPadding(dp(6), dp(1), dp(6), dp(1));
-                        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-                        bg.setColor(0x26EAB308);
-                        bg.setCornerRadius(dp(8));
-                        pinTv.setBackground(bg);
                         strip.addView(pinTv);
-                    }
-
-                    if (!muteLbl.isEmpty()) {
-                        android.widget.TextView muteTv = new android.widget.TextView(act);
-                        muteTv.setText("🔇 " + muteLbl);
-                        muteTv.setTextColor(0xFF94A3B8);
-                        muteTv.setTextSize(10.5f);
-                        muteTv.setPadding(dp(6), dp(1), dp(6), dp(1));
-                        strip.addView(muteTv);
                     }
 
                     if (!draft.isEmpty()) {
@@ -5454,6 +5478,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                         drTv.setText("مسودة: " + shortDraft);
                         drTv.setTextColor(0xFFF59E0B);
                         drTv.setTextSize(10.5f);
+                        drTv.setPadding(dp(6), 0, dp(4), 0);
                         strip.addView(drTv);
                     }
 
@@ -5570,9 +5595,6 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                                 pinned ? "مثبتة في الأعلى" : "الحد الأقصى 3 محادثات",
                                 pinned ? "📌" : "☆"
                             });
-                            opts.add(new String[]{"m1", "كتم لمدة ساعة", "إيقاف الإشعارات مؤقتاً", "1h"});
-                            opts.add(new String[]{"m8", "كتم لمدة 8 ساعات", "مناسب للعمل أو النوم", "8h"});
-                            opts.add(new String[]{"m24", "كتم لمدة 24 ساعة", "يوم كامل بدون إزعاج", "24h"});
                             if (!muteLbl.isEmpty()) {
                                 opts.add(new String[]{"unmute", "إلغاء الكتم", muteLbl, "🔔"});
                             }
