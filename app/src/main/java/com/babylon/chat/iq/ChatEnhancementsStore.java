@@ -120,4 +120,26 @@ public final class ChatEnhancementsStore {
             return "";
         }
     }
+
+    private static final String KEY_RECEIPTS = "receipt_ticks_json";
+
+    public static void saveReceiptCache(Context ctx, String chatId, String ticks) {
+        if (ctx == null || chatId == null || chatId.trim().isEmpty()) return;
+        try {
+            JSONObject obj = new JSONObject(prefs(ctx).getString(KEY_RECEIPTS, "{}"));
+            if (ticks == null || ticks.isEmpty()) obj.remove(chatId.trim());
+            else obj.put(chatId.trim(), ticks);
+            prefs(ctx).edit().putString(KEY_RECEIPTS, obj.toString()).apply();
+        } catch (Throwable ignored) {}
+    }
+
+    public static String getReceiptCache(Context ctx, String chatId) {
+        if (ctx == null || chatId == null || chatId.trim().isEmpty()) return "";
+        try {
+            JSONObject obj = new JSONObject(prefs(ctx).getString(KEY_RECEIPTS, "{}"));
+            return obj.optString(chatId.trim(), "");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
 }

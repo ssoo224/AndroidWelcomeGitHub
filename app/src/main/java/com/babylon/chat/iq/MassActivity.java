@@ -5358,7 +5358,8 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
             String resolveReceiptTicks(final String chatId, final String otherUid) {
                 try {
                     if (myUid == null || myUid.isEmpty() || chatId == null || chatId.isEmpty()) return "";
-                    java.util.Map<?, ?> m = null;
+                    java.util.Map<?, ?> mapObj = null;
+                    String foundField = null;
                     for (String fname : new String[]{"lastChatMetaById", "chatMetaById", "lastMsgByChat", "chatLastMeta", "lastMsgMeta"}) {
                         try {
                             java.lang.reflect.Field f = this.getClass().getDeclaredField(fname);
@@ -5367,21 +5368,27 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                             if (val instanceof java.util.Map) {
                                 Object entry = ((java.util.Map<?, ?>) val).get(chatId);
                                 if (entry instanceof java.util.Map) {
-                                    m = (java.util.Map<?, ?>) entry;
+                                    mapObj = (java.util.Map<?, ?>) entry;
+                                    foundField = fname;
                                     break;
                                 }
                             }
                         } catch (Throwable ignored) {}
                     }
-                    if (m == null) return "";
-                    Object senderObj = m.get("lastSender");
-                    if (senderObj == null) senderObj = m.get("senderId");
-                    if (senderObj == null) return "";
-                    if (!myUid.equals(String.valueOf(senderObj))) return "";
+                    if (mapObj == null) {
+                        return ChatEnhancementsStore.getReceiptCache(act, chatId);
+                    }
+                    Object senderObj = mapObj.get("lastSender");
+                    if (senderObj == null) senderObj = mapObj.get("senderId");
+                    if (senderObj == null) return ChatEnhancementsStore.getReceiptCache(act, chatId);
+                    if (!myUid.equals(String.valueOf(senderObj))) {
+                        ChatEnhancementsStore.saveReceiptCache(act, chatId, "");
+                        return "";
+                    }
 
                     boolean seen = false;
                     for (String k : new String[]{"seen", "read", "isRead", "seenByPeer"}) {
-                        Object v = m.get(k);
+                        Object v = mapObj.get(k);
                         if (Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v))) {
                             seen = true;
                             break;
@@ -5389,7 +5396,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     }
                     if (!seen && otherUid != null && !otherUid.isEmpty()) {
                         for (String k : new String[]{"seenBy", "readBy"}) {
-                            Object v = m.get(k);
+                            Object v = mapObj.get(k);
                             if (v instanceof java.util.Collection && ((java.util.Collection<?>) v).contains(otherUid)) {
                                 seen = true;
                                 break;
@@ -5400,9 +5407,11 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                             }
                         }
                     }
-                    return seen ? "✓✓" : "✓";
+                    String ticks = seen ? "✓✓" : "✓";
+                    ChatEnhancementsStore.saveReceiptCache(act, chatId, ticks);
+                    return ticks;
                 } catch (Throwable ignored) {
-                    return "";
+                    return ChatEnhancementsStore.getReceiptCache(act, chatId);
                 }
             }
 
