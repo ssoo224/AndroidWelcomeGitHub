@@ -256,14 +256,16 @@ public final class StoryViewer {
                     Long ex = d.getLong("expiresAt"), cr = d.getLong("createdAt");
                     Boolean pnK = d.getBoolean("pinned"), pmK = d.getBoolean("permanent");
                     // قائمة محددة: قصة الغير لا تُعرض إن انتهت ولم تكن مثبتة (صاحبها وحده يرى أرشيفه)
-                    boolean keep = ex != null && (playIds != null ? (playIds.contains(d.getId()) && (mine || ex > now || (pnK != null && pnK) || (pmK != null && pmK))) : ex > now);
+                    boolean permK = pmK != null && pmK;
+                    long exEff = permK ? Long.MAX_VALUE : (ex == null ? 0L : ex);
+                    boolean keep = playIds != null ? (playIds.contains(d.getId()) && (mine || exEff > now || (pnK != null && pnK) || permK)) : (exEff > now || (mine && permK));
                     if (!keep) continue;
                     Story s = new Story();
                     s.id = d.getId();
                     s.imageUrl = nz(d.getString("imageUrl"));
                     s.videoUrl = nz(d.getString("videoUrl"));
                     s.caption = nz(d.getString("caption"));
-                    s.createdAt = cr == null ? 0 : cr; s.expiresAt = ex;
+                    s.createdAt = cr == null ? 0 : cr; s.expiresAt = exEff;
                     Boolean pn = d.getBoolean("pinned"); s.pinned = pn != null && pn;
                     Boolean pm = d.getBoolean("permanent"); s.permanent = pm != null && pm;
                     Double du = d.getDouble("duration"); s.duration = du == null ? 0 : du;
@@ -288,7 +290,7 @@ public final class StoryViewer {
                 idx = start;
                 final Runnable go = () -> {
                     if (cancelLaunch) { cancelLaunch = false; if (onFail != null) onFail.run(); return; }
-                    try { build(); } catch (Throwable e) { if (onFail != null) onFail.run(); return; }
+                    try { build(); } catch (Throwable e) { android.util.Log.e("StoryViewer", "build failed", e); AppToast.show(act, "خطأ بفتح القصة: " + e.getClass().getSimpleName()); if (onFail != null) onFail.run(); return; }
                     if (onOpened != null) onOpened.run();
                 };
                 final String firstSrc = list.get(idx).imageUrl;
@@ -307,7 +309,8 @@ public final class StoryViewer {
                 });
             })
             .addOnFailureListener(e -> {
-                AppToast.show(act, "تعذر تحميل القصة، حاول مرة أخرى");
+                android.util.Log.e("StoryViewer", "load stories failed", e);
+                AppToast.show(act, "تعذر تحميل القصة: " + e.getMessage());
                 if (onFail != null) onFail.run();
             });
     }
