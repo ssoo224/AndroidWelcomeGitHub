@@ -1528,7 +1528,7 @@ public class MassActivity extends Activity {
                 };
                 // ضغط مطوّل على النبذة (ملفي / ملف الآخر): ينسخ نصها
                 for (String[] bp : new String[][]{{"pBioRow", "pBioDisplay", "mine"}, {"otherBioRow", "otherBioDisplay", "other"}}) {
-                    final View row = v(bp[0]); final TextView txt = tv(bp[1]); final boolean mineBio = "mine".equals(bp[2]);
+                    final android.widget.LinearLayout row = v(bp[0]); final TextView txt = tv(bp[1]); final boolean mineBio = "mine".equals(bp[2]);
                     if (row == null || txt == null) continue;
                     row.setOnLongClickListener(vw -> {
                         String t = mineBio ? userBio : String.valueOf(txt.getText());
@@ -11153,7 +11153,7 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                         boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
 
                         android.widget.LinearLayout row = new android.widget.LinearLayout(act);
-                        row.setOrientation(android.widget.HORIZONTAL);
+                        ((android.widget.LinearLayout) row).setOrientation(android.widget.LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setPadding(dp(4), dp(12), dp(4), dp(12));
 
