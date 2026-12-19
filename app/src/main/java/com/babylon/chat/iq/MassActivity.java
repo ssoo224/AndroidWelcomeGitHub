@@ -11092,31 +11092,111 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                     saveCurrentAccountToDualStore();
                     android.view.View anchor = v("devSection");
                     if (anchor == null || !(anchor.getParent() instanceof android.view.ViewGroup)) return;
-                    android.view.ViewGroup parent = (android.view.ViewGroup) anchor.getParent();
-                    android.view.View existing = parent.findViewWithTag("dual_account_box_v1");
-                    if (existing != null) parent.removeView(existing);
+                    android.view.ViewGroup container = (android.view.ViewGroup) anchor.getParent();
 
-                    android.widget.LinearLayout box = new android.widget.LinearLayout(act);
-                    box.setTag("dual_account_box_v1");
-                    box.setOrientation(android.widget.LinearLayout.VERTICAL);
-                    box.setPadding(dp(12), dp(8), dp(12), dp(8));
+                    // ابحث عن أقرب حاوية عمودية داخل settingsView لوضع الكارت في أعلى شيء
+                    android.view.ViewGroup targetParent = container;
+                    android.view.View cur = anchor;
+                    while (cur.getParent() instanceof android.view.ViewGroup) {
+                        android.view.ViewGroup gp = (android.view.ViewGroup) cur.getParent();
+                        if ("settingsView".equals(gp.getTag()) || gp.getId() == act.getResources().getIdentifier("settingsView", "id", act.getPackageName())) {
+                            targetParent = gp;
+                            break;
+                        }
+                        if (gp instanceof android.widget.ScrollView && gp.getChildCount() > 0 && gp.getChildAt(0) instanceof android.view.ViewGroup) {
+                            targetParent = (android.view.ViewGroup) gp.getChildAt(0);
+                            break;
+                        }
+                        cur = gp;
+                    }
+
+                    android.view.View existing = targetParent.findViewWithTag("dual_account_box_v1");
+                    if (existing != null) targetParent.removeView(existing);
+                    android.view.View existing2 = container.findViewWithTag("dual_account_box_v1");
+                    if (existing2 != null) container.removeView(existing2);
+
+                    boolean dark = (sp != null && sp.getBoolean("dark", true));
+                    int bgCard = dark ? 0xFF141B26 : 0xFFFFFFFF;
+                    int strokeCol = dark ? 0xFF263244 : 0xFFE2E8F0;
+                    int textCol = dark ? 0xFFF1F5F9 : 0xFF0F172A;
+                    int mutedCol = dark ? 0xFF94A3B8 : 0xFF64748B;
+                    int accentCol = 0xFFEAB308;
 
                     java.util.List<DualAccountStore.Slot> slots = DualAccountStore.list(act);
                     String active = DualAccountStore.activeUid(act);
 
-                    android.widget.TextView title = new android.widget.TextView(act);
-                    title.setText("الحسابات (" + slots.size() + "/" + DualAccountStore.MAX_ACCOUNTS + ")");
-                    title.setTextSize(13f);
-                    title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-                    box.addView(title);
+                    android.widget.LinearLayout wrap = new android.widget.LinearLayout(act);
+                    wrap.setTag("dual_account_box_v1");
+                    wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    wrap.setPadding(0, dp(4), 0, dp(10));
 
-                    for (final DualAccountStore.Slot s : slots) {
-                        android.widget.Button btn = new android.widget.Button(act);
+                    android.widget.TextView hdr = new android.widget.TextView(act);
+                    hdr.setText("الحسابات");
+                    hdr.setTextSize(13f);
+                    hdr.setTextColor(mutedCol);
+                    hdr.setTypeface(hdr.getTypeface(), android.graphics.Typeface.BOLD);
+                    hdr.setPadding(dp(4), dp(4), dp(4), dp(8));
+                    wrap.addView(hdr);
+
+                    android.graphics.drawable.GradientDrawable cardBg = new android.graphics.drawable.GradientDrawable();
+                    cardBg.setColor(bgCard);
+                    cardBg.setCornerRadius(dp(18));
+                    cardBg.setStroke(dp(1), strokeCol);
+
+                    android.widget.LinearLayout card = new android.widget.LinearLayout(act);
+                    card.setOrientation(android.widget.LinearLayout.VERTICAL);
+                    card.setBackground(cardBg);
+                    card.setPadding(dp(14), dp(8), dp(14), dp(8));
+
+                    for (int i = 0; i < slots.size(); i++) {
+                        final DualAccountStore.Slot s = slots.get(i);
                         boolean isCur = s.uid.equals(active) || s.uid.equals(myUid);
-                        String label = (isCur ? "● " : "⇄ ") + (s.name.isEmpty() ? s.uid : s.name) + (isCur ? " (الحالي)" : " — تبديل");
-                        btn.setText(label);
-                        btn.setAllCaps(false);
-                        btn.setOnClickListener(view -> {
+
+                        android.widget.LinearLayout row = new android.widget.LinearLayout(act);
+                        row.setOrientation(android.widget.HORIZONTAL);
+                        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                        row.setPadding(dp(4), dp(12), dp(4), dp(12));
+
+                        android.graphics.drawable.GradientDrawable badge = new android.graphics.drawable.GradientDrawable();
+                        badge.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                        badge.setColor(isCur ? accentCol : (dark ? 0xFF243044 : 0xFFE2E8F0));
+
+                        android.widget.TextView av = new android.widget.TextView(act);
+                        av.setGravity(android.view.Gravity.CENTER);
+                        String initial = (s.name != null && !s.name.isEmpty()) ? s.name.substring(0, 1).toUpperCase() : "A";
+                        av.setText(initial);
+                        av.setTextColor(isCur ? 0xFF111827 : textCol);
+                        av.setTextSize(14f);
+                        av.setTypeface(av.getTypeface(), android.graphics.Typeface.BOLD);
+                        av.setBackground(badge);
+                        row.addView(av, new android.widget.LinearLayout.LayoutParams(dp(38), dp(38)));
+
+                        android.widget.LinearLayout meta = new android.widget.LinearLayout(act);
+                        meta.setOrientation(android.widget.LinearLayout.VERTICAL);
+                        meta.setPadding(dp(12), 0, dp(8), 0);
+                        android.widget.TextView nm = new android.widget.TextView(act);
+                        nm.setText(s.name.isEmpty() ? s.uid : s.name);
+                        nm.setTextColor(textCol);
+                        nm.setTextSize(15f);
+                        nm.setTypeface(nm.getTypeface(), android.graphics.Typeface.BOLD);
+                        meta.addView(nm);
+
+                        android.widget.TextView st = new android.widget.TextView(act);
+                        st.setText(isCur ? "الحساب النشط" : "اضغط للتبديل");
+                        st.setTextColor(isCur ? accentCol : mutedCol);
+                        st.setTextSize(12f);
+                        meta.addView(st);
+
+                        android.widget.LinearLayout.LayoutParams metaLp = new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
+                        row.addView(meta, metaLp);
+
+                        android.widget.TextView tag = new android.widget.TextView(act);
+                        tag.setText(isCur ? "✓" : "⇄");
+                        tag.setTextColor(isCur ? accentCol : mutedCol);
+                        tag.setTextSize(16f);
+                        row.addView(tag);
+
+                        row.setOnClickListener(view -> {
                             if (isCur) {
                                 android.widget.Toast.makeText(act, "هذا هو الحساب النشط حالياً", android.widget.Toast.LENGTH_SHORT).show();
                                 return;
@@ -11124,33 +11204,53 @@ for (DocumentChange dc : snapshots.getDocumentChanges(com.google.firebase.firest
                             DualAccountStore.saveOrUpdate(act, s, true);
                             try { AppSettings.setActiveUid(s.uid); } catch (Throwable ignored) {}
                             try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
-                            android.content.Intent it = act.getIntent();
+                            android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
+                            it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                             act.finish();
                             act.startActivity(it);
                         });
-                        box.addView(btn);
+                        card.addView(row);
+
+                        android.view.View div = new android.view.View(act);
+                        div.setBackgroundColor(strokeCol);
+                        card.addView(div, new android.widget.LinearLayout.LayoutParams(-1, dp(1)));
                     }
 
-                    android.widget.Button addBtn = new android.widget.Button(act);
-                    if (DualAccountStore.canAddMore(act)) {
-                        addBtn.setText("+ إضافة حساب ثانٍ");
-                        addBtn.setAllCaps(false);
-                        addBtn.setOnClickListener(view -> {
+                    android.widget.LinearLayout addRow = new android.widget.LinearLayout(act);
+                    addRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                    addRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    addRow.setPadding(dp(4), dp(12), dp(4), dp(12));
+
+                    boolean canAdd = DualAccountStore.canAddMore(act);
+                    android.widget.TextView addTxt = new android.widget.TextView(act);
+                    addTxt.setText(canAdd ? "إضافة حساب ثانٍ" : "الحد الأقصى حسابان (2/2)");
+                    addTxt.setTextColor(canAdd ? textCol : mutedCol);
+                    addTxt.setTextSize(14.5f);
+                    android.widget.LinearLayout.LayoutParams addLp = new android.widget.LinearLayout.LayoutParams(0, -2, 1f);
+                    addRow.addView(addTxt, addLp);
+
+                    android.widget.TextView countTxt = new android.widget.TextView(act);
+                    countTxt.setText(slots.size() + "/" + DualAccountStore.MAX_ACCOUNTS);
+                    countTxt.setTextColor(mutedCol);
+                    countTxt.setTextSize(12.5f);
+                    addRow.addView(countTxt);
+
+                    addRow.setEnabled(canAdd);
+                    addRow.setAlpha(canAdd ? 1f : 0.6f);
+                    if (canAdd) {
+                        addRow.setOnClickListener(view -> {
                             try { if (mAuth != null) mAuth.signOut(); } catch (Throwable ignored) {}
-                            android.content.Intent it = act.getIntent();
+                            android.content.Intent it = new android.content.Intent(act, Main2Activity.class);
                             it.putExtra("add_second_account", true);
+                            it.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                             act.finish();
                             act.startActivity(it);
                         });
-                    } else {
-                        addBtn.setText("الحد الأقصى حسابان (2/2)");
-                        addBtn.setEnabled(false);
-                        addBtn.setAllCaps(false);
                     }
-                    box.addView(addBtn);
+                    card.addView(addRow);
 
-                    int idx = parent.indexOfChild(anchor);
-                    parent.addView(box, Math.max(0, idx));
+                    wrap.addView(card);
+                    targetParent.addView(wrap, 0);
                 } catch (Throwable ignored) {}
             }
 
