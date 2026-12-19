@@ -4744,7 +4744,7 @@ nm.setTextSize(16.66f); nm.setTypeface(null, android.graphics.Typeface.BOLD);
                     try {
                         String cidR = getChatId(myUid, fUid);
                         applyChatEnhancementBadges(row, cidR);
-                        String ticks = resolveReceiptTicks(cidR, fUid);
+                        String ticks = resolveReceiptTicks(cidR, fUid); if (ticks == null || ticks.isEmpty()) ticks = ChatEnhancementsStore.getReceiptCache(act, cidR); else ChatEnhancementsStore.saveReceiptCache(act, cidR, ticks);
                         android.view.View oldTk = row.findViewWithTag("ce_tick_badge");
                         if (oldTk != null && oldTk.getParent() instanceof android.view.ViewGroup) {
                             ((android.view.ViewGroup) oldTk.getParent()).removeView(oldTk);
